@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#101b1a">
-<meta name="description" content="MARKETVERSE 3D — кооперативный симулятор супермаркета.">
+<meta name="description" content="MARKETVERSE 3D — одиночный 3D-симулятор собственного супермаркета.">
 <title>MARKETVERSE 3D — Supermarket Simulator</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap');
@@ -18,6 +18,28 @@ header{height:76px;display:flex;align-items:center;justify-content:space-between
 @media(max-width:850px){header{padding:0 15px}.stats{gap:10px}.inventory{right:12px;top:105px;width:175px}.objective{left:12px;top:105px;min-width:190px}.bottom{left:12px;right:12px}}
 @media(max-width:650px){header{height:64px;padding:12px;align-items:flex-start}.brand{font-size:12px}.brand small{font-size:6px;letter-spacing:2px}.stats{gap:6px;max-width:62%;justify-content:flex-end;flex-wrap:wrap;font-size:7px}.stats b{font-size:12px;margin-left:3px}.objective{top:73px;left:9px;min-width:0;padding:9px 11px}.objective b{font-size:8px}.objective small{font-size:8px;max-width:150px}.inventory{top:73px;right:9px;width:145px;padding:9px}.panel-title{font-size:7px}.inventory-row{font-size:9px;padding:5px 0 1px}.bottom{left:10px;right:10px;bottom:12px}.bottom button{padding:12px 13px;font-size:10px}.help{display:none}.mobile{display:flex;position:absolute;left:12px;bottom:70px;right:12px;align-items:end;justify-content:space-between;pointer-events:none}.pad{pointer-events:auto}.pad button,#mobile-action{background:#10231fd9;color:white;border:1px solid #ffffff35;border-radius:10px;padding:12px 15px;margin:2px;box-shadow:0 5px 20px #0004}#mobile-action{pointer-events:auto;width:52px;height:52px;padding:0;font-size:17px}.start{padding:22px}.start h1{font-size:42px;letter-spacing:-1.5px}.start p{font-size:12px;max-width:320px}}
 @media(orientation:portrait) and (max-width:850px){.portrait{position:absolute;inset:0;z-index:20;background:#101b1a;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:35px;gap:13px}.portrait div{font-size:46px;color:#e2b66f}.portrait b{font:700 19px 'Space Grotesk'}.portrait small{max-width:260px;color:#9fb0a4;line-height:1.5;font-size:11px}}
+
+/* MARKETVERSE visual polish */
+.inventory{width:238px;background:linear-gradient(145deg,#102b25f2,#0b1c19ed);border-color:#d6b77e35}
+.inventory-list{max-height:210px;overflow:auto}
+.inventory-row{border-bottom:1px solid #ffffff0d;padding:8px 2px;color:#e9eee5}
+.inventory-row b{min-width:24px;text-align:center;padding:2px 6px;border-radius:6px;background:#d7b16d20;color:#f5d493}
+.objective{background:linear-gradient(145deg,#15352bdc,#10231fdc);border-color:#d6b77e30}
+.panel-title{color:#d8c49a}
+.store-stats b{font-family:'Space Grotesk';font-size:14px}
+.upgrade-button{background:linear-gradient(135deg,#f0cf8b,#d5a45d);box-shadow:0 5px 16px #d5a45d25;cursor:pointer;transition:filter .18s,transform .18s}
+.upgrade-button:not(:disabled):hover{filter:brightness(1.1);transform:translateY(-1px)}
+.start{background:linear-gradient(90deg,#081511f5 0%,#10251fdf 48%,#10251f62 100%);backdrop-filter:saturate(1.15)}
+.start section{filter:drop-shadow(0 8px 24px #0004)}
+.start button{cursor:pointer;min-height:58px;padding:17px 26px;background:linear-gradient(135deg,#f2d18f,#d8a85f);box-shadow:0 10px 28px #0005,0 0 0 1px #fff3 inset;transition:transform .18s,filter .18s}
+.start button:hover{filter:brightness(1.08);transform:translateY(-2px)}
+.start button:disabled{transform:none}
+.bottom button{cursor:pointer;transition:filter .18s,transform .18s}
+.bottom button:hover{filter:brightness(1.12)}
+.toast{z-index:12;max-width:min(90vw,440px);text-align:center;line-height:1.45}
+.mobile{z-index:8}
+@media(max-width:850px){.inventory{width:205px}}
+@media(max-width:650px){.inventory{width:158px}.inventory-row{font-size:8px;padding:6px 1px}.store-stats{gap:4px}.store-stats b{font-size:11px}.upgrade-button{font-size:8px;padding:9px 4px}.start button{min-height:52px;padding:14px 18px}}
 </style>
 </head>
 <body><div id="app"></div><script type="module" src="/src/main.ts"></script></body>
