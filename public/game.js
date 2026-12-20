@@ -11,7 +11,9 @@ renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
 renderer.setSize(innerWidth,innerHeight);
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure=1.05;\nrenderer.physicallyCorrectLights=true;\nrenderer.domElement.style.touchAction="none";
+renderer.toneMappingExposure=1.05;
+renderer.physicallyCorrectLights=true;
+renderer.domElement.style.touchAction="none";
 renderer.shadowMap.enabled=true;
 renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 $("#game").appendChild(renderer.domElement);
@@ -19,11 +21,13 @@ $("#game").appendChild(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0xe8f1ef,0x64645b,1.55));
 const keyLight=new THREE.DirectionalLight(0xffefd9,2.1);
 keyLight.position.set(-12,18,8);keyLight.castShadow=true;
-keyLight.shadow.mapSize.set(2048,2048);\nkeyLight.shadow.normalBias=.035;
+keyLight.shadow.mapSize.set(2048,2048);
+keyLight.shadow.normalBias=.035;
 keyLight.shadow.camera.left=-22;keyLight.shadow.camera.right=22;
 keyLight.shadow.camera.top=22;keyLight.shadow.camera.bottom=-22;
 keyLight.shadow.bias=-.0002;scene.add(keyLight);
-const fill=new THREE.AmbientLight(0xffffff,.32);scene.add(fill);\nconst warmBounce=new THREE.DirectionalLight(0xd8e8ff,.45);warmBounce.position.set(12,8,-10);scene.add(warmBounce);
+const fill=new THREE.AmbientLight(0xffffff,.32);scene.add(fill);
+const warmBounce=new THREE.DirectionalLight(0xd8e8ff,.45);warmBounce.position.set(12,8,-10);scene.add(warmBounce);
 
 const mat=(color,rough=.65,metal=0)=>new THREE.MeshStandardMaterial({color,roughness:rough,metalness:metal});
 const M={
@@ -370,6 +374,9 @@ function updateShoppers(dt,t){
   n.body.rotation.z=Math.sin(t*2+n.phase)*.015;
  }
 }
+let sprinting=false;
+const sprintButton=$("#sprintBtn");
+if(sprintButton){sprintButton.addEventListener("pointerdown",e=>{e.preventDefault();sprinting=true;sprintButton.classList.add("active");});const stopSprint=()=>{sprinting=false;sprintButton.classList.remove("active");};sprintButton.addEventListener("pointerup",stopSprint);sprintButton.addEventListener("pointercancel",stopSprint);sprintButton.addEventListener("lostpointercapture",stopSprint);}
 const keys={};
 addEventListener("keydown",e=>{keys[e.code]=true;if(e.code==="KeyE"||e.code==="Enter")interact();if(e.code==="KeyR"&&selected)selected.rotation.y+=Math.PI/2;});
 addEventListener("keyup",e=>keys[e.code]=false);
@@ -441,7 +448,7 @@ function animate(now){
  requestAnimationFrame(animate);
  const dt=Math.min(clock.getDelta(),.04),t=clock.elapsedTime;
  const forward=-joyY+(keys.KeyW?1:0)-(keys.KeyS?1:0),side=joyX+(keys.KeyD?1:0)-(keys.KeyA?1:0);
- const speed=4.1;
+ const speed=(keys.ShiftLeft||keys.ShiftRight||sprinting)?6.2:4.1;
  camera.position.x+=(-Math.sin(yaw)*forward+Math.cos(yaw)*side)*speed*dt;
  camera.position.z+=(-Math.cos(yaw)*forward-Math.sin(yaw)*side)*speed*dt;
  camera.position.x=THREE.MathUtils.clamp(camera.position.x,-15.5,15.5);
