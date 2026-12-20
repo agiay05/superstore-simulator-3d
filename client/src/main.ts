@@ -5,8 +5,8 @@ import { connectStore, type StoreRoom } from './network';
 const root = document.querySelector<HTMLDivElement>('#app')!;
 root.innerHTML = `
 <div class="hud">
-<header><div class="brand"><i>◆</i> MARKETVERSE 3D</div><div class="stats">ДЕНЬ <b>01</b>　 КАССА <b id="cash">$40</b></div></header>
-<div class="objective"><b>● МАГАЗИН ОТКРЫТ</b><small id="hint">Подойди к коробке и нажми E — пополни полку</small></div>
+<header><div class="brand"><i>◆</i> MARKETVERSE 3D</div><div class="stats">ДЕНЬ <b>01</b>　 ДЕНЬГИ <b id="cash">$40</b>　 ЗАПАС <b id="stock">0</b>　 ПОКУПАТЕЛИ <b id="customers">0</b></div></header>
+<div class="objective"><b>● МАГАЗИН ОТКРЫТ</b><small id="hint">E — принять поставку у коробки или обслужить очередь на кассе</small></div>
 <div class="cross">＋</div><div class="bottom"><button id="action">E　ВЗАИМОДЕЙСТВИЕ</button><div class="help">WASD — движение　 МЫШЬ — обзор　 SHIFT — бег</div></div>
 <div class="toast" id="toast"></div><div class="mobile"><button data-k="KeyW">▲</button><br><button data-k="KeyA">◀</button><button data-k="KeyS">▼</button><button data-k="KeyD">▶</button></div>
 <div class="start" id="start"><section><div class="eyebrow">YOUR STORE. YOUR STORY.</div><input id="room-code" maxlength="12" placeholder="КОД КОМНАТЫ (необязательно)" style="margin-top:16px;padding:12px 14px;border:1px solid #ffffff35;border-radius:9px;background:#10231f;color:#fff;width:min(320px,80vw)"><h1>ТВОЙ МАГАЗИН.<br><em>ТВОИ ПРАВИЛА.</em></h1><p>Начни с небольшого магазина и преврати его в любимое место района.</p><button id="play">ОТКРЫТЬ МАГАЗИН　→</button></section></div>
@@ -72,73 +72,19 @@ function applyRemotePlayer(data: { sessionId: string; name?: string; x: number; 
   avatar.position.set(data.x, 0, data.z);
 }
 
-let cash = STARTING_CASH, stocked = false, active = false, yaw = 0, pitch = 0, room: StoreRoom | null = null;
+let cash = STARTING_CASH, stock = 0, active = false, yaw = 0, pitch = 0, room: StoreRoom | null = null;
 const keys = new Set<string>();
 const toast = document.querySelector<HTMLElement>('#toast')!;
 function notify(message: string) { toast.textContent = message; toast.classList.add('show'); window.setTimeout(() => toast.classList.remove('show'), 1900); }
-function updateCash(value: number) { cash = value; document.querySelector('#cash')!.textContent = '$' + cash; }
+function updateCash(value: number) { cash = value; document.querySelector('#cash')!.textContent = '
 function act() {
-  if (!stocked && camera.position.distanceTo(delivery.position) < 3) {
-    delivery.visible = false; stocked = true;
-    document.querySelector('#hint')!.textContent = 'Полка пополнена. Покупатель направляется к кассе.';
-    notify('Коробка разобрана — товар на полке!');
-  } else if (stocked && camera.position.distanceTo(till.position) < 3) {
-    if (room) room.send('checkout', { amount: 12 }); else updateCash(cash + 12);
-    notify('Покупка оплачена: +$12'); buyer.position.set(5, 0, -4);
-  } else notify('Подойди ближе к коробке или кассе.');
-}
-document.querySelector('#play')!.addEventListener('click', async () => {
-  const field = document.querySelector<HTMLInputElement>('#room-code')!;
-  const code = field.value.trim().toUpperCase() || Math.random().toString(36).slice(2, 7).toUpperCase();
-  try {
-    room = await connectStore(code, 'Игрок');
-    room.onMessage('store-update', (state: { cash: number }) => updateCash(state.cash));
-    room.onMessage('players', (players: Array<{ sessionId: string; name: string; x: number; z: number; skin: string }>) => players.forEach(applyRemotePlayer));
-    room.onMessage('player-state', applyRemotePlayer);
-    room.onMessage('player-left', (data: { sessionId: string }) => {
-      const avatar = remotePlayers.get(data.sessionId);
-      if (avatar) { scene.remove(avatar); remotePlayers.delete(data.sessionId); }
-    });
-    notify('Онлайн-комната: ' + code);
-  } catch { notify('Сервер пока недоступен — локальная тренировка'); }
-  active = true; document.querySelector('#start')!.classList.add('hide');
-  if (matchMedia('(pointer:fine)').matches) renderer.domElement.requestPointerLock();
-});
-document.querySelector('#action')!.addEventListener('click', act);
-addEventListener('keydown', event => { keys.add(event.code); if (event.code === 'KeyE' && active) act(); });
-addEventListener('keyup', event => keys.delete(event.code));
-renderer.domElement.addEventListener('click', () => { if (active && matchMedia('(pointer:fine)').matches) renderer.domElement.requestPointerLock(); });
-addEventListener('mousemove', event => { if (document.pointerLockElement === renderer.domElement) { yaw -= event.movementX * .002; pitch = THREE.MathUtils.clamp(pitch - event.movementY * .002, -1.1, 1.1); } });
-document.querySelectorAll<HTMLButtonElement>('[data-k]').forEach(button => {
-  button.addEventListener('touchstart', event => { event.preventDefault(); keys.add(button.dataset.k!); }, { passive: false });
-  button.addEventListener('touchend', () => keys.delete(button.dataset.k!));
-  button.addEventListener('touchcancel', () => keys.delete(button.dataset.k!));
-});
-let lastNetworkUpdate = 0;
-let lastSentX = camera.position.x, lastSentZ = camera.position.z;
-const clock = new THREE.Clock();
-function loop() {
-  requestAnimationFrame(loop); const dt = Math.min(clock.getDelta(), .04);
-  if (active) {
-    const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
-    const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
-    const speed = keys.has('ShiftLeft') ? 5 : 3.2;
-    if (keys.has('KeyW')) camera.position.addScaledVector(forward, speed * dt);
-    if (keys.has('KeyS')) camera.position.addScaledVector(forward, -speed * dt);
-    if (keys.has('KeyA')) camera.position.addScaledVector(right, -speed * dt);
-    if (keys.has('KeyD')) camera.position.addScaledVector(right, speed * dt);
-    camera.position.x = THREE.MathUtils.clamp(camera.position.x, -7.8, 7.8);
-    camera.position.z = THREE.MathUtils.clamp(camera.position.z, -7.8, 7.8);
-    camera.rotation.order = 'YXZ'; camera.rotation.set(pitch, yaw, 0);
-    const now = performance.now();
-    if (room && now - lastNetworkUpdate > 65 &&
-        (Math.abs(camera.position.x - lastSentX) > .08 || Math.abs(camera.position.z - lastSentZ) > .08)) {
-      lastNetworkUpdate = now; lastSentX = camera.position.x; lastSentZ = camera.position.z;
-      room.send('move', { x: camera.position.x, z: camera.position.z });
-    }
-    if (stocked) buyer.position.x = Math.sin(performance.now() * .0004) * 2;
+  if (!room) { notify('Подключись к комнате, чтобы играть.'); return; }
+  if (camera.position.distanceTo(delivery.position) < 3) {
+    room.send('restock');
+  } else if (camera.position.distanceTo(till.position) < 3) {
+    room.send('checkout');
+  } else {
+    notify('Подойди к коробке поставки или к кассе.');
   }
-  renderer.render(scene, camera);
 }
-loop();
-addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+
