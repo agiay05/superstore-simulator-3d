@@ -244,8 +244,12 @@ let joyX=0,joyY=0,lastToast=0;
 function toast(s){$("#toast").textContent=s;$("#toast").classList.add("show");clearTimeout(lastToast);lastToast=setTimeout(()=>$("#toast").classList.remove("show"),2200);}
 function refresh(){
  $("#cash").textContent="₽ "+money.toLocaleString("ru-RU");
+ $("#stock").textContent=stock+" шт.";
+ $("#sales").textContent=String(sales);
  $("#customers").textContent=String(shoppers.length);
- const s=$("#cash");s.title="Продажи: "+sales+" · Остаток товара: "+stock;
+ $("#taskTitle").textContent=sales>=5?"Отличная смена! Магазин развивается":"Обслужите покупателей";
+ $("#taskProgress").textContent="Продажи: "+sales+"/5 · Товар на складе: "+stock;
+ const s=$("#cash");s.title="Выручка: "+sales*220+" ₽ · Остаток товара: "+stock;
 }
 function panel(v){$("#buildPanel").classList.toggle("hidden",!v);}
 $("#menuToggle").onclick=()=>panel($("#buildPanel").classList.contains("hidden"));
@@ -280,9 +284,18 @@ function place(){
 function interact(){
  if(buildMode){place();return;}
  const c=nearest("checkout",3.5);
- if(c){socket.emit("world:action",{type:"sale"},result=>{if(!result?.ok){toast(result?.error||"Продажа не прошла");return;}applyRoomState(result.state);toast("Покупка пробита · общая касса обновлена");});return;}
+ if(c){
+  const waiting=shoppers.filter(n=>n.mode==="checkout"&&n.mesh.position.distanceTo(c.mesh.position)<3.4);
+  if(!waiting.length){toast("Покупатель ещё не подошёл к кассе");return;}
+  socket.emit("world:action",{type:"sale"},result=>{
+   if(!result?.ok){toast(result?.error||"Продажа не прошла");return;}
+   applyRoomState(result.state);
+   const customer=waiting[0];customer.mode="leave";customer.target.set(-14+Math.random()*28,0,13);customer.timer=8;
+   toast("Чек оплачен · +₽ 220 · покупатель обслужен");
+  });return;
+ }
  const s=nearest("shelf",3.5);
- if(s){socket.emit("world:action",{type:"restock"},result=>{if(!result?.ok){toast(result?.error||"Нет товара");return;}applyRoomState(result.state);toast("Полка пополнена из общего склада");});return;}
+ if(s){socket.emit("world:action",{type:"restock"},result=>{if(!result?.ok){toast(result?.error||"Нет товара");return;}applyRoomState(result.state);toast("Полка пополнена · "+result.amount+" товаров");});return;}
  const fr=nearest("fridge",3.5);if(fr){toast("Холодильник: отдел охлаждённых продуктов.");return;}
  toast("Подойдите к кассе, стеллажу или холодильнику.");
 }
@@ -322,6 +335,7 @@ function chooseTarget(n){
  const d=destinations[Math.floor(Math.random()*destinations.length)];
  n.target.set(d[0]+(Math.random()-.5),0,d[1]+(Math.random()-.5));
  n.mode="browse";n.timer=3+Math.random()*5;
+ n.mesh.visible=true;
 }
 shoppers.forEach(chooseTarget);
 function updateShoppers(dt,t){
@@ -337,7 +351,7 @@ function updateShoppers(dt,t){
   }else if(n.timer<=0){
    if(n.mode==="browse"){n.mode="checkout";n.target.set(-10+(Math.random()*1.5),0,10.8);n.timer=10;}
    else if(n.mode==="checkout"){n.mode="leave";n.target.set(-14+Math.random()*28,0,13);n.timer=7;}
-   else {n.mesh.position.set(-13+Math.random()*26,0,8+Math.random()*3);chooseTarget(n);}
+   else {n.mesh.position.set(-13+Math.random()*26,0,8+Math.random()*3);n.mesh.visible=true;chooseTarget(n);}
   }
   n.body.rotation.z=Math.sin(t*2+n.phase)*.015;
  }
