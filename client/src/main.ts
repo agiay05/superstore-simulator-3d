@@ -260,11 +260,6 @@ function loop() {
 }
 loop();
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
- + cost;
-  upgrade.disabled = cash < cost;
-  document.querySelector('#upgrade-level')!.textContent = 'УРОВЕНЬ ' + (state.level ?? 1) + ' · ВМЕСТИМОСТЬ ' + (state.maxStock ?? 24);
-  document.querySelector('#hint')!.textContent = state.waiting > 0 ? 'Есть очередь — подойди к кассе и нажми E' : stock > 0 ? 'Покупатели выбирают товары на полках' : 'Запасы закончились — закажи поставку';
-}
 function act() {
   if (!room) { notify('Нет подключения к комнате.'); return; }
   if (camera.position.distanceTo(delivery.position) < 3.2) room.send('restock');
