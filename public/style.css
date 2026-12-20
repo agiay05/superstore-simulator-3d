@@ -3,3 +3,24 @@
 @media(orientation:portrait) and (max-width:900px){#rotate{display:flex}#hud,#game{visibility:hidden}}
 @media(max-width:900px) and (orientation:landscape){header{height:48px;padding:0 14px}.brand-mark{width:29px;height:29px;font-size:18px}.brand b{font-size:11px}.brand small{font-size:7px}.stats{gap:16px}.stats span{font-size:7px}.stats b{font-size:11px}aside{top:60px;left:12px;width:215px;padding:12px;border-radius:13px}.panel-head{margin-bottom:9px}.panel-head h2{font-size:16px}.build-grid{gap:6px}.build-grid button{min-height:66px;padding:8px}.build-grid i{font-size:16px;margin-bottom:2px}.build-grid b{font-size:10px}.panel-note{font-size:9px;margin:8px 0}.primary{padding:10px;font-size:9px}#mobileControls{display:block}#desktopHint{display:none}#toast{top:58px;font-size:10px}#crosshair{font-size:16px}}
 @media(min-width:901px){#menuToggle{display:none}}
+
+/* Touch-first layout: apply to phones regardless of reported CSS width. */
+@media (pointer:coarse){
+ #desktopHint{display:none!important}
+ #mobileControls{display:block!important}
+ #crosshair{display:block}
+ header{height:48px;padding:0 12px}
+ .brand-mark{width:29px;height:29px;font-size:18px}
+ .brand b{font-size:11px}.brand small{font-size:7px}
+ .stats{gap:12px}.stats span{font-size:7px}.stats b{font-size:11px}
+ aside{top:58px;left:10px;width:min(218px,34vw);padding:11px}
+ .panel-head h2{font-size:15px}.build-grid{gap:6px}
+ .build-grid button{min-height:62px;padding:8px}
+ .panel-note{font-size:9px;margin:8px 0}
+ .primary{padding:10px;font-size:9px}
+ #joystick{width:104px;height:104px;bottom:max(15px,env(safe-area-inset-bottom));left:max(15px,env(safe-area-inset-left))}
+ #stick{left:31px;top:31px;width:40px;height:40px}
+ .right-controls{right:max(15px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));gap:9px}
+ .right-controls button{height:54px;min-width:54px}.right-controls #actionBtn{width:116px}
+}
+@media (pointer:coarse) and (orientation:portrait){#rotate{display:flex}#hud,#game{visibility:hidden}}
