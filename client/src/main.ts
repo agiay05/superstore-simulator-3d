@@ -77,6 +77,56 @@ function label(text: string, x: number, y: number, z: number, color = '#fff5d8')
 }
 label('FRESH • ОВОЩИ', -3.2, 3.57, -1.02);
 label('MARKET • ПРОДУКТЫ', 3.2, 3.57, -1.02);
+
+// Дополнительное оформление торгового зала: плитка, торцы стеллажей, указатели и декор.
+for (let i = -7; i <= 7; i += 2) {
+  const seam = block(.018, .008, 17.4, '#a99f8d', i, -.012, 0);
+  seam.castShadow = false;
+}
+for (let z = -7; z <= 7; z += 2) {
+  const seam = block(17.4, .008, .018, '#a99f8d', 0, -.012, z);
+  seam.castShadow = false;
+}
+for (const x of [-5.05, 0, 5.05]) {
+  block(.035, 4.65, .035, '#b9a16f', x, 2.45, -8.68, .35);
+}
+block(17.4, .035, .12, '#d6b77e', 0, 4.82, -8.72, .25);
+for (const x of [-3.2, 3.2]) {
+  block(3.55, .08, .14, '#e3bd78', x, 3.72, -1.02, .25);
+  block(.08, .2, .14, '#d8b779', x - 1.68, 3.65, -1.02);
+  block(.08, .2, .14, '#d8b779', x + 1.68, 3.65, -1.02);
+}
+// Небольшие витрины с фруктами у торцов основных стеллажей.
+for (const x of [-6.15, 6.15]) {
+  block(1.35, .72, 1.05, '#6d4932', x, .36, 1.0);
+  block(1.28, .08, .98, '#d5a45f', x, .76, 1.0);
+  for (let i = 0; i < 3; i++) {
+    for (let j = 0; j < 2; j++) {
+      const fruit = new THREE.Mesh(new THREE.SphereGeometry(.16, 14, 12), mat(['#d84f3d','#e7b83f','#82a84e'][(i+j)%3], .48));
+      fruit.position.set(x - .42 + i * .42, .94 + (j%2)*.025, .78 + j * .36);
+      fruit.castShadow = true; scene.add(fruit);
+    }
+  }
+}
+// Корзины и тележки у входа.
+for (const x of [-2.4, 2.4]) {
+  const basket = block(.58, .34, .42, '#b77b42', x, .18, 6.7);
+  block(.62, .045, .46, '#e0b56d', x, .37, 6.7);
+  for (const side of [-1, 1]) {
+    const handle = new THREE.Mesh(new THREE.TorusGeometry(.22, .025, 6, 16, Math.PI), mat('#303f3b', .45, .55));
+    handle.rotation.z = Math.PI; handle.position.set(x + side*.12, .42, 6.7); scene.add(handle);
+  }
+}
+// Растения смягчают углы помещения.
+for (const x of [-8, 8]) {
+  block(.72, .48, .72, '#72543b', x, .24, 7.6);
+  for (let i = 0; i < 4; i++) {
+    const leaf = new THREE.Mesh(new THREE.ConeGeometry(.18, .95, 7), mat(i%2 ? '#4f8a5d' : '#6da36d'));
+    leaf.position.set(x + Math.cos(i*Math.PI/2)*.2, .9, 7.6 + Math.sin(i*Math.PI/2)*.2);
+    leaf.rotation.z = (i%2 ? 1 : -1)*.18; scene.add(leaf);
+  }
+}
+
 const productColors: Record<string, string> = { 'vegetables-01': '#8d9e50', 'vegetables-02': '#db8a36', 'fruits-01': '#c84d38', 'fruits-02': '#e5bd45', 'dairy-01': '#e5e3d6', 'dairy-02': '#e5b34f', 'bakery-01': '#b9783f', 'bakery-02': '#c99055', 'drinks-01': '#5e9fbd', 'drinks-02': '#8eaf55', 'snacks-01': '#d5a23f', 'snacks-02': '#ad7951' };
 const productGroups = new Map<string, THREE.Group>();
 function createProduct(id: string) {
