@@ -105,15 +105,17 @@ $("#playMode").onclick=()=>{buildMode=null;panel(false);toast("Магазин о
 document.querySelectorAll("[data-build]").forEach(button=>{
  button.addEventListener("click",()=>{
   buildMode=button.dataset.build; panel(false);
-  toast("Наведите прицел на свободное место и нажмите «ВЗАИМОДЕЙСТВИЕ»");
+  toast("Предмет появится перед вами. Нажмите «ВЗАИМОДЕЙСТВИЕ» для установки.");
  });
 });
 
 const ray=new THREE.Raycaster(),center=new THREE.Vector2(0,0);
 function groundPoint(){
- ray.setFromCamera(center,camera);
- const hit=ray.intersectObject(floor,false)[0];
- return hit?.point||null;
+ // Mobile placement must not depend on aiming the camera down at the floor.
+ // Place the selected item a short distance in front of the player instead.
+ const direction=new THREE.Vector3(); camera.getWorldDirection(direction);
+ const p=camera.position.clone().add(direction.multiplyScalar(3.2));
+ return new THREE.Vector3(THREE.MathUtils.clamp(p.x,-11,11),0,THREE.MathUtils.clamp(p.z,-9,9));
 }
 function placeObject(){
  const p=groundPoint(); if(!p){toast("Посмотрите на пол, чтобы разместить предмет");return;}
