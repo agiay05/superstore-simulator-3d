@@ -52,7 +52,7 @@ block(.87, .07, .72, '#e6c58d', -5, .72, 3.8);
 const till = block(2.4, 1.05, 1.1, '#435c54', 0, .53, 5);
 block(.45, .3, .38, '#172c2a', -.65, 1.2, 4.8);
 const buyer = new THREE.Group();
-const body = new THREE.Mesh(new THREE.CapsuleGeometry(.32, .65, 4, 8), material('#6686a1)); body.position.y = .82;
+const body = new THREE.Mesh(new THREE.CapsuleGeometry(.32, .65, 4, 8), material('#6686a1')); body.position.y = .82;
 const head = new THREE.Mesh(new THREE.SphereGeometry(.24, 16, 12), material('#d7a47f')); head.position.y = 1.48;
 buyer.add(body, head); buyer.position.set(5, 0, -4); scene.add(buyer);
 
