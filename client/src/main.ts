@@ -10,6 +10,7 @@ root.innerHTML = `
     <div class="stats"><span>ДЕНЬ <b>01</b></span><span>КАССА <b id="cash">$40</b></span><span>ЗАПАС <b id="stock">0</b></span><span>ГОСТИ <b id="customers">0</b></span></div>
   </header>
   <div class="objective"><b>● МАГАЗИН ОТКРЫТ</b><small id="hint">E — принять поставку или обслужить покупателя</small></div>
+  <div id="inventory" style="position:absolute;right:18px;top:104px;z-index:4;display:flex;flex-direction:column;gap:6px;max-width:190px;padding:12px 14px;border:1px solid #ffffff24;border-radius:12px;background:#101b1bd9;color:#eef5ed;font:12px system-ui;backdrop-filter:blur(12px)"><b style="letter-spacing:1px;color:#a8c8b3">ТОВАРЫ НА ПОЛКАХ</b><div id="inventory-list">Пока пусто</div></div>
   <div class="cross">＋</div>
   <div class="bottom"><button id="action">E　ВЗАИМОДЕЙСТВИЕ</button><div class="help">WASD — движение　 МЫШЬ — обзор　 SHIFT — бег</div></div>
   <div class="toast" id="toast"></div>
@@ -102,11 +103,13 @@ function notify(message: string) {
   toast.textContent = message; toast.classList.add('show');
   window.setTimeout(() => toast.classList.remove('show'), 1900);
 }
-function updateStore(state: { cash: number; stock: number; customers: number; waiting: number }) {
+function updateStore(state: { cash: number; stock: number; customers: number; waiting: number; inventory?: Array<{ id: string; name: string; price: number; amount: number }> }) {
   cash = state.cash; stock = state.stock;
   document.querySelector('#cash')!.textContent = '$' + cash;
   document.querySelector('#stock')!.textContent = String(stock);
   document.querySelector('#customers')!.textContent = String(state.customers);
+  const inventoryList = document.querySelector<HTMLElement>('#inventory-list')!;
+  inventoryList.innerHTML = state.inventory?.map((product) => `<div style="display:flex;justify-content:space-between;gap:14px;padding-top:5px"><span>${product.name}</span><b>${product.amount} шт.</b></div>`).join('') || 'Пока пусто';
   document.querySelector('#hint')!.textContent = state.waiting > 0
     ? 'Покупатель ждёт на кассе — подойди и нажми E.'
     : stock > 0 ? 'Покупатели выбирают товары. Следи за очередью.' : 'Запасы закончились — принеси поставку к коробке.';
