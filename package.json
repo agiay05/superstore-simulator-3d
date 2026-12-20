@@ -1,7 +1,1 @@
-{
-  "name": "superstore-simulator-3d",
-  "version": "1.0.0",
-  "private": true,
-  "scripts": { "start": "node server.js" },
-  "dependencies": { "express": "^4.21.2", "socket.io": "^4.8.1" }
-}
+{"name":"marketverse-3d","private":true,"type":"module","workspaces":["client","server","shared"],"scripts":{"dev":"npm run dev -w client","dev:server":"npm run dev -w server","build":"npm run build -w shared && npm run build -w server && npm run build -w client","build:client":"npm run build -w shared && npm run build -w client","test":"npm run test -w shared && npm run test -w server","typecheck":"npm run typecheck -w shared && npm run typecheck -w server && npm run typecheck -w client"},"engines":{"node":">=20"}}

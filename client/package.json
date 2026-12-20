@@ -1,0 +1,1 @@
+{"name":"@marketverse/client","version":"0.1.0","type":"module","scripts":{"dev":"vite --host 0.0.0.0","build":"tsc --noEmit && vite build","typecheck":"tsc --noEmit"},"dependencies":{"@marketverse/shared":"*","colyseus.js":"^0.16.22","three":"^0.182.0"},"devDependencies":{"@types/three":"^0.182.0","typescript":"^5.8.3","vite":"^6.3.5"}}

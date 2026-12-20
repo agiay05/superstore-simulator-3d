@@ -1,14 +1,20 @@
-# Superstore Simulator 3D
-Browser-based first-person supermarket prototype using Three.js, Express and Socket.IO.
+# MARKETVERSE 3D
+Original cooperative supermarket simulator for desktop and mobile browsers.
 
-## Run locally
-```bash
-npm install
-npm start
-```
-Open http://localhost:3000.
+## Monorepo
+- client: TypeScript + Vite + Three.js
+- server: Node.js + Colyseus authoritative rooms
+- shared: protocol and economy rules
 
-## Render
-Create a Web Service connected to this repository. Build command: `npm install`. Start command: `npm start`.
+## Run
+Node.js 20+: `npm install`, `npm run dev`, `npm run dev:server`, `npm test`, `npm run build`.
+Client runs at http://localhost:5173; server at port 2567.
 
-This is an early playable foundation: first-person movement, a basic store interior, placeable furniture, and a simple multiplayer position relay. Customer shopping, inventory, checkout economy, saving and full co-op gameplay remain to be implemented.
+## Deploy
+Deploy the server with Dockerfile to Render/Fly.io, expose port 2567. GitHub Actions deploys client/dist to Pages after pushing main. Set VITE_SERVER_URL to the deployed server.
+
+## Asset licenses
+Prototype visuals are procedural Three.js geometry/materials and native browser APIs. No third-party art, models, textures or music are included. Dependencies retain their upstream open-source licenses.
+
+## Roadmap
+Foundation and playable prototype are in place; authoritative multiplayer, content systems, staff, events, progression and polish are planned as incremental milestones.
