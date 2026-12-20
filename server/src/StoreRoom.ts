@@ -8,19 +8,35 @@ type Customer = {
   target: 'shelf' | 'till' | 'exit';
   phase: 'shopping' | 'queue' | 'leaving';
   wait: number;
+  productId?: string;
 };
 
 const WHOLESALE_COST = 8;
 const SELL_PRICE = 12;
 const MAX_STOCK = 24;
 const DELIVERY_UNITS = 6;
+const PRODUCTS = [
+  { id: 'vegetables-01', name: 'Картофель', price: 2 },
+  { id: 'fruits-01', name: 'Яблоки', price: 2.5 },
+  { id: 'dairy-01', name: 'Молоко', price: 3 },
+  { id: 'bakery-01', name: 'Хлеб', price: 2 },
+  { id: 'drinks-01', name: 'Вода', price: 1.5 },
+  { id: 'snacks-01', name: 'Чипсы', price: 3.5 },
+] as const;
 
 export class StoreRoom extends Room {
   maxClients = 6;
   private players = new Map<string, Player>();
   private customers = new Map<string, Customer>();
   private cash = 40;
-  private stock = 0;
+  private inventory: Record<string, number> = Object.fromEntries(PRODUCTS.map((product) => [product.id, 0]));
+  private get stock() { return Object.values(this.inventory).reduce((sum, amount) => sum + amount, 0); }
+  private reserved(productId: string) {
+    return [...this.customers.values()].filter((customer) => customer.phase === 'queue' && customer.productId === productId).length;
+  }
+  private availableProduct() {
+    return PRODUCTS.find((product) => (this.inventory[product.id] ?? 0) - this.reserved(product.id) > 0);
+  }
   private nextCustomer = 1;
   private elapsed = 0;
 
@@ -30,6 +46,7 @@ export class StoreRoom extends Room {
       stock: this.stock,
       customers: this.customers.size,
       waiting: [...this.customers.values()].filter((customer) => customer.phase === 'queue').length,
+      inventory: PRODUCTS.map((product) => ({ ...product, amount: this.inventory[product.id] ?? 0 })),
     });
   }
 
@@ -39,6 +56,7 @@ export class StoreRoom extends Room {
       stock: this.stock,
       customers: this.customers.size,
       waiting: [...this.customers.values()].filter((customer) => customer.phase === 'queue').length,
+      inventory: PRODUCTS.map((product) => ({ ...product, amount: this.inventory[product.id] ?? 0 })),
     });
   }
 
@@ -72,8 +90,11 @@ export class StoreRoom extends Room {
       }
       const units = Math.min(DELIVERY_UNITS, MAX_STOCK - this.stock);
       this.cash -= WHOLESALE_COST;
-      this.stock += units;
-      client.send('notice', { message: 'Поставка принята: +' + units + ' товаров.' });
+      for (let index = 0; index < units; index++) {
+        const product = PRODUCTS[index % PRODUCTS.length];
+        this.inventory[product.id] = (this.inventory[product.id] ?? 0) + 1;
+      }
+      client.send('notice', { message: 'Поставка принята: ' + units + ' разных товаров на полки.' });
       this.publishStore();
     });
 
@@ -84,15 +105,16 @@ export class StoreRoom extends Room {
         client.send('notice', { message: 'Покупатель ещё выбирает товары.' });
         return;
       }
-      if (this.stock <= 0) {
-        client.send('notice', { message: 'На полке закончился товар — закажи поставку.' });
+      if (!customer.productId || (this.inventory[customer.productId] ?? 0) <= 0) {
+        client.send('notice', { message: 'Этого товара уже нет в наличии.' });
         return;
       }
-      this.stock -= 1;
-      this.cash += SELL_PRICE;
+      const sold = PRODUCTS.find((product) => product.id === customer.productId);
+      this.inventory[customer.productId] -= 1;
+      this.cash += sold?.price ?? SELL_PRICE;
       this.customers.delete(customer.id);
       this.broadcast('customer-left', { id: customer.id });
-      client.send('notice', { message: 'Покупка пробита: +$12.' });
+      client.send('notice', { message: 'Продано: ' + (sold?.name ?? 'товар') + ' (+' + (sold?.price ?? SELL_PRICE) + '$).' });
       this.publishStore();
     });
 
@@ -130,7 +152,9 @@ export class StoreRoom extends Room {
         customer.z += (-1.7 - customer.z) * 0.08;
         if (Math.abs(customer.x - 3.4) < 0.18 && Math.abs(customer.z + 1.7) < 0.18) {
           customer.wait += 0.25;
-          if (this.stock > 0) {
+          const product = this.availableProduct();
+          if (product) {
+            customer.productId = product.id;
             customer.phase = 'queue';
             customer.target = 'till';
             customer.wait = 0;
