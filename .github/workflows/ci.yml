@@ -8,6 +8,10 @@ jobs:
       - uses: actions/setup-node@v4
         with: {node-version: 22}
       - run: npm install
+      - name: Report dependency vulnerabilities
+        run: |
+          npm audit --json > npm-audit.json || true
+          node -e "const a=require('./npm-audit.json'); console.log('Vulnerability summary:', JSON.stringify(a.metadata?.vulnerabilities ?? {}, null, 2)); for (const [name, item] of Object.entries(a.vulnerabilities ?? {})) console.log(name + ': severity=' + item.severity + ', direct=' + item.isDirect + ', fixAvailable=' + JSON.stringify(item.fixAvailable));"
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
