@@ -250,9 +250,20 @@ addEventListener('keyup', e => keys.delete(e.code));
 renderer.domElement.addEventListener('click', () => { if (active && matchMedia('(pointer:fine)').matches) renderer.domElement.requestPointerLock(); });
 addEventListener('mousemove', e => { if (document.pointerLockElement === renderer.domElement) { yaw -= e.movementX * .002; pitch = THREE.MathUtils.clamp(pitch - e.movementY * .002, -1.1, 1.1); } });
 document.querySelectorAll<HTMLButtonElement>('[data-k]').forEach(button => {
-  button.addEventListener('touchstart', e => { e.preventDefault(); keys.add(button.dataset.k!); }, { passive: false });
-  button.addEventListener('touchend', () => keys.delete(button.dataset.k!));
-  button.addEventListener('touchcancel', () => keys.delete(button.dataset.k!));
+  const key = button.dataset.k!;
+  button.addEventListener('pointerdown', event => {
+    event.preventDefault();
+    keys.add(key);
+    button.setPointerCapture(event.pointerId);
+  });
+  const release = () => keys.delete(key);
+  button.addEventListener('pointerup', release);
+  button.addEventListener('pointercancel', release);
+  button.addEventListener('lostpointercapture', release);
+});
+addEventListener('blur', () => {
+  keys.clear();
+  lookTouch = null;
 });
 let lookTouch: { x: number; y: number } | null = null;
 renderer.domElement.addEventListener('touchstart', e => { const t = e.changedTouches[0]; if (t.clientX > innerWidth * .38) lookTouch = { x: t.clientX, y: t.clientY }; }, { passive: true });
