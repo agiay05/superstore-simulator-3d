@@ -175,7 +175,9 @@ function updateStore(state: { cash: number; stock: number; customers: number; wa
   }
   const upgrade = document.querySelector<HTMLButtonElement>('#upgrade')!;
   const cost = state.upgradeCost ?? 60;
-  upgrade.textContent = 'УЛУЧШИТЬ МАГАЗИН · 
+  upgrade.textContent = 'УЛУЧШИТЬ МАГАЗИН · $' + cost;
+  upgrade.disabled = cash < cost;
+  document.querySelector('#upgrade-level')!.textContent = 'УРОВЕНЬ ' + (state.level ?? 1) + ' · ВМЕСТИМОСТЬ ' + (state.maxStock ?? 24);
   document.querySelector('#hint')!.textContent = state.waiting > 0 ? 'Есть очередь — подойди к кассе и нажми E' : stock > 0 ? 'Покупатели выбирают товары на полках' : 'Запасы закончились — закажи поставку';
 }
 function act() {
