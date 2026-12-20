@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: marketverse-server
+    runtime: node
+    plan: free
+    buildCommand: npm install && npm run build -w shared && npm run build -w server
+    startCommand: npm run start -w server
+    healthCheckPath: /
+    envVars:
+      - key: NODE_VERSION
+        value: 22
+  - type: static
+    name: marketverse-client
+    buildCommand: npm install && npm run build:client
+    staticPublishPath: ./client/dist
+    envVars:
+      - key: VITE_SERVER_URL
+        value: wss://marketverse-server.onrender.com

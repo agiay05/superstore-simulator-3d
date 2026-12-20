@@ -55,6 +55,22 @@ const buyer = new THREE.Group();
 const body = new THREE.Mesh(new THREE.CapsuleGeometry(.32, .65, 4, 8), material('#6686a1')); body.position.y = .82;
 const head = new THREE.Mesh(new THREE.SphereGeometry(.24, 16, 12), material('#d7a47f')); head.position.y = 1.48;
 buyer.add(body, head); buyer.position.set(5, 0, -4); scene.add(buyer);
+const remotePlayers = new Map<string, THREE.Group>();
+function makeAvatar(skin = 'moss') {
+  const avatar = new THREE.Group();
+  const colors: Record<string, string> = { moss: '#668f70', ocean: '#6686a1', sunset: '#bd795e', violet: '#8875ad' };
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(.28, .62, 4, 8), material(colors[skin] ?? colors.moss));
+  torso.position.y = .82;
+  const face = new THREE.Mesh(new THREE.SphereGeometry(.22, 16, 12), material('#d7a47f'));
+  face.position.y = 1.48;
+  avatar.add(torso, face); scene.add(avatar); return avatar;
+}
+function applyRemotePlayer(data: { sessionId: string; name?: string; x: number; z: number; skin?: string }) {
+  if (data.sessionId === room?.sessionId) return;
+  let avatar = remotePlayers.get(data.sessionId);
+  if (!avatar) { avatar = makeAvatar(data.skin); remotePlayers.set(data.sessionId, avatar); }
+  avatar.position.set(data.x, 0, data.z);
+}
 
 let cash = STARTING_CASH, stocked = false, active = false, yaw = 0, pitch = 0, room: StoreRoom | null = null;
 const keys = new Set<string>();
@@ -77,6 +93,12 @@ document.querySelector('#play')!.addEventListener('click', async () => {
   try {
     room = await connectStore(code, 'Игрок');
     room.onMessage('store-update', (state: { cash: number }) => updateCash(state.cash));
+    room.onMessage('players', (players: Array<{ sessionId: string; name: string; x: number; z: number; skin: string }>) => players.forEach(applyRemotePlayer));
+    room.onMessage('player-state', applyRemotePlayer);
+    room.onMessage('player-left', (data: { sessionId: string }) => {
+      const avatar = remotePlayers.get(data.sessionId);
+      if (avatar) { scene.remove(avatar); remotePlayers.delete(data.sessionId); }
+    });
     notify('Онлайн-комната: ' + code);
   } catch { notify('Сервер пока недоступен — локальная тренировка'); }
   active = true; document.querySelector('#start')!.classList.add('hide');
@@ -92,6 +114,8 @@ document.querySelectorAll<HTMLButtonElement>('[data-k]').forEach(button => {
   button.addEventListener('touchend', () => keys.delete(button.dataset.k!));
   button.addEventListener('touchcancel', () => keys.delete(button.dataset.k!));
 });
+let lastNetworkUpdate = 0;
+let lastSentX = camera.position.x, lastSentZ = camera.position.z;
 const clock = new THREE.Clock();
 function loop() {
   requestAnimationFrame(loop); const dt = Math.min(clock.getDelta(), .04);
@@ -106,6 +130,12 @@ function loop() {
     camera.position.x = THREE.MathUtils.clamp(camera.position.x, -7.8, 7.8);
     camera.position.z = THREE.MathUtils.clamp(camera.position.z, -7.8, 7.8);
     camera.rotation.order = 'YXZ'; camera.rotation.set(pitch, yaw, 0);
+    const now = performance.now();
+    if (room && now - lastNetworkUpdate > 65 &&
+        (Math.abs(camera.position.x - lastSentX) > .08 || Math.abs(camera.position.z - lastSentZ) > .08)) {
+      lastNetworkUpdate = now; lastSentX = camera.position.x; lastSentZ = camera.position.z;
+      room.send('move', { x: camera.position.x, z: camera.position.z });
+    }
     if (stocked) buyer.position.x = Math.sin(performance.now() * .0004) * 2;
   }
   renderer.render(scene, camera);
