@@ -42,6 +42,7 @@ export class StoreRoom extends Room {
     return [...PRODUCTS.slice(offset), ...PRODUCTS.slice(0, offset)].find((product) => (this.inventory[product.id] ?? 0) - this.reserved(product.id) > 0);
   }
   private nextCustomer = 1;
+  private deliveryCursor = 0;
   private elapsed = 0;
   private salesCount = 0;
   private totalRevenue = 0;
@@ -78,6 +79,11 @@ export class StoreRoom extends Room {
       level: this.level,
       maxStock: this.maxStock,
       upgradeCost: this.upgradeCost,
+      sales: this.salesCount,
+      revenue: this.totalRevenue,
+      rating: this.rating,
+      served: this.servedCustomers,
+      lost: this.lostCustomers,
     });
   }
 
@@ -125,10 +131,11 @@ export class StoreRoom extends Room {
       const units = Math.min(DELIVERY_UNITS, this.maxStock - this.stock);
       this.cash -= WHOLESALE_COST;
       for (let index = 0; index < units; index++) {
-        const product = PRODUCTS[index % PRODUCTS.length];
+        const product = PRODUCTS[(this.deliveryCursor + index) % PRODUCTS.length];
         this.inventory[product.id] = (this.inventory[product.id] ?? 0) + 1;
       }
-      client.send('notice', { message: 'Поставка принята: ' + units + ' разных товаров на полки.' });
+      this.deliveryCursor = (this.deliveryCursor + units) % PRODUCTS.length;
+      client.send('notice', { message: 'Поставка принята: ' + units + ' товаров на полки.' });
       this.publishStore();
     });
 
@@ -223,6 +230,8 @@ export class StoreRoom extends Room {
           } else if (customer.wait > 10) {
             customer.phase = 'leaving';
             customer.target = 'exit';
+            this.lostCustomers += 1;
+            this.satisfactionPoints += 1;
           }
         }
       } else if (customer.phase === 'queue') {
