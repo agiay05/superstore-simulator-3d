@@ -129,20 +129,45 @@ const customers = new Map<string, THREE.Group>();
 const peopleMaterials = ['#668f70', '#6686a1', '#bd795e', '#8875ad', '#b48b55'];
 function makePerson(color: string, hairColor = '#302a27') {
   const group = new THREE.Group();
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(.25, .56, 4, 8), mat(color));
+  const skin = mat('#d7a47f', .78);
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(.25, .56, 5, 10), mat(color));
   torso.position.y = .86; torso.castShadow = true;
-  const head = new THREE.Mesh(new THREE.SphereGeometry(.22, 16, 12), mat('#d7a47f'));
+  const collar = new THREE.Mesh(new THREE.TorusGeometry(.105, .035, 6, 12), mat('#e6d9bd'));
+  collar.position.set(0, 1.22, .02); collar.rotation.x = Math.PI / 2;
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(.075, .085, .13, 10), skin);
+  neck.position.y = 1.25;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(.22, 20, 16), skin);
   head.position.y = 1.48; head.castShadow = true;
-  const hair = new THREE.Mesh(new THREE.SphereGeometry(.228, 16, 10), mat(hairColor));
+  const hair = new THREE.Mesh(new THREE.SphereGeometry(.228, 18, 12), mat(hairColor));
   hair.position.set(0, 1.59, -.025);
-  const legs: THREE.Mesh[] = [];
+  const eyes: THREE.Mesh[] = [];
   for (const side of [-1, 1]) {
-    const leg = new THREE.Mesh(new THREE.CapsuleGeometry(.095, .48, 3, 6), mat('#293744'));
-    leg.position.set(side * .12, .32, 0); group.add(leg); legs.push(leg);
-    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(.075, .46, 3, 6), mat(color));
-    arm.position.set(side * .31, .88, 0); arm.rotation.z = side * -.12; group.add(arm);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(.025, 8, 8), mat('#f4eee4'));
+    eye.position.set(side * .078, 1.49, .19); group.add(eye); eyes.push(eye);
+    const pupil = new THREE.Mesh(new THREE.SphereGeometry(.012, 8, 8), mat('#26302e'));
+    pupil.position.set(side * .078, 1.49, .211); group.add(pupil);
   }
-  group.add(torso, head, hair); group.userData.legs = legs; scene.add(group); return group;
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(.025, 8, 8), skin);
+  nose.position.set(0, 1.445, .205);
+  const legs: THREE.Mesh[] = [];
+  const arms: THREE.Mesh[] = [];
+  for (const side of [-1, 1]) {
+    const leg = new THREE.Mesh(new THREE.CapsuleGeometry(.095, .48, 4, 8), mat('#293744'));
+    leg.position.set(side * .12, .32, 0); group.add(leg); legs.push(leg);
+    const shoe = new THREE.Mesh(new THREE.BoxGeometry(.22, .12, .34), mat('#171f24', .82));
+    shoe.position.set(0, -.28, .075); shoe.castShadow = true; leg.add(shoe);
+    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(.075, .46, 4, 8), mat(color));
+    arm.position.set(side * .31, .88, 0); arm.rotation.z = side * -.12; group.add(arm); arms.push(arm);
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(.085, 10, 8), skin);
+    hand.position.set(0, -.27, .015); arm.add(hand);
+  }
+  const pocket = new THREE.Mesh(new THREE.BoxGeometry(.1, .12, .025), mat('#ffffff', .9));
+  pocket.position.set(.13, .94, .235);
+  group.add(torso, collar, neck, head, hair, nose, pocket);
+  group.userData.legs = legs;
+  group.userData.arms = arms;
+  scene.add(group);
+  return group;
 }
 function applyRemotePlayer(data: { sessionId: string; x: number; z: number; skin?: string }) {
   if (data.sessionId === room?.sessionId) return;
@@ -247,6 +272,8 @@ function loop() {
       actor.position.lerp(target, Math.min(1, dt * 12));
       const legs = actor.userData.legs as THREE.Mesh[] | undefined;
       if (legs) legs.forEach((leg, index) => { leg.rotation.x = moving ? Math.sin(clock.elapsedTime * 9 + index * Math.PI) * .48 : 0; });
+      const arms = actor.userData.arms as THREE.Mesh[] | undefined;
+      if (arms) arms.forEach((arm, index) => { arm.rotation.x = moving ? Math.sin(clock.elapsedTime * 9 + index * Math.PI + Math.PI) * .32 : 0; });
     }
   }
   if (active) {
