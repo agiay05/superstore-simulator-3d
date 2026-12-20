@@ -175,7 +175,10 @@ function updateStore(state: { cash: number; stock: number; customers: number; wa
   document.querySelector('#stock')!.textContent = String(stock);
   document.querySelector('#customers')!.textContent = String(state.customers);
   document.querySelector('#sales')!.textContent = String(state.sales ?? 0);
-  document.querySelector('#revenue')!.textContent = ' {
+  document.querySelector('#revenue')!.textContent = String.fromCharCode(36) + Number(state.revenue ?? 0).toFixed(2);
+  document.querySelector('#rating')!.textContent = Number(state.rating ?? 5).toFixed(1) + ' ★';
+  document.querySelector('#service')!.textContent = (state.served ?? 0) + ' обслужено · ' + (state.lost ?? 0) + ' ушли';
+  if (state.inventory) {
     document.querySelector('#inventory-list')!.innerHTML = state.inventory.map(p => `<div class="inventory-row"><span>${p.name}</span><b>${p.amount}</b></div>`).join('');
     updateShelfProducts(state.inventory);
   }
