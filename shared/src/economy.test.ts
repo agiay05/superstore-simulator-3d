@@ -1,0 +1,1 @@
+import{describe,it,expect}from'vitest';import{STARTING_CASH,shelfPrice,customerDemand}from'./index.js';describe('economy',()=>{it('starts at $40',()=>expect(STARTING_CASH).toBe(40));it('calculates markup',()=>expect(shelfPrice(2.5,.2)).toBe(3));it('demand falls as price rises',()=>expect(customerDemand(12,10)).toBeLessThan(customerDemand(10,10)))})

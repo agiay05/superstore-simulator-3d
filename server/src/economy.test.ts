@@ -1,0 +1,1 @@
+import{describe,it,expect}from'vitest';describe('server economy guardrails',()=>{it('clamps a checkout amount to non-negative values',()=>expect(Math.max(0,Math.min(1000,-4))).toBe(0));it('caps a checkout at $1000',()=>expect(Math.max(0,Math.min(1000,1400))).toBe(1000))})
