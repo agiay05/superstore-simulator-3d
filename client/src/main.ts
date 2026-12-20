@@ -220,11 +220,11 @@ function act() {
   else if (camera.position.distanceTo(till.position) < 3.5) room.send('checkout');
   else notify('Подойди к коробке поставки или к кассе.');
 }
-document.querySelector('#play')!.addEventListener('click', async () => {
-  const field = document.querySelector<HTMLInputElement>('#room-code')!;
-  const code = field.value.trim().toUpperCase() || Math.random().toString(36).slice(2, 7).toUpperCase();
+document.querySelector<HTMLButtonElement>('#play')!.addEventListener('click', async () => {
   const button = document.querySelector<HTMLButtonElement>('#play')!;
-  button.disabled = true; button.textContent = 'ПОДКЛЮЧЕНИЕ...';
+  if (active) return;
+  button.disabled = true;
+  button.textContent = 'ЗАПУСК ИГРЫ...';
   try {
     room = await connectStore('LOCAL', 'Игрок');
     room.onMessage('store-update', updateStore);
@@ -235,12 +235,17 @@ document.querySelector('#play')!.addEventListener('click', async () => {
     room.onMessage('customers', (list: CustomerView[]) => list.forEach(applyCustomer));
     room.onMessage('customer-state', applyCustomer);
     room.onMessage('customer-left', (data: { id: string }) => { const shopper = customers.get(data.id); if (shopper) { scene.remove(shopper); customers.delete(data.id); } });
-    room.send('sync'); notify('Одиночная игра запущена');
-  } catch {
-    notify('Сервер пока недоступен.'); button.disabled = false; button.textContent = 'ПОПРОБОВАТЬ СНОВА →'; return;
+    room.send('sync');
+    active = true;
+    document.querySelector('#start')!.classList.add('hide');
+    notify('Одиночная игра запущена');
+    if (matchMedia('(pointer:fine)').matches) renderer.domElement.requestPointerLock();
+  } catch (error) {
+    console.error('Не удалось запустить локальную игру:', error);
+    notify('Не удалось запустить игру. Обнови страницу и попробуй снова.');
+    button.disabled = false;
+    button.textContent = 'НАЧАТЬ ИГРУ　→';
   }
-  active = true; document.querySelector('#start')!.classList.add('hide');
-  if (matchMedia('(pointer:fine)').matches) renderer.domElement.requestPointerLock();
 });
 document.querySelector('#action')!.addEventListener('click', act);
 document.querySelector('#upgrade')!.addEventListener('click', () => { if (room) room.send('upgrade'); else notify('Сначала войди в магазин.'); });
