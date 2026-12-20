@@ -239,6 +239,7 @@ for(let i=0;i<4;i++){
 
 // Game state and HUD
 let money=25000,stock=120,sales=0,buildMode=null,selected=null,yaw=0,pitch=0;
+let roomCode="",myId="",roomJoined=false;const remote={};
 let joyX=0,joyY=0,lastToast=0;
 function toast(s){$("#toast").textContent=s;$("#toast").classList.add("show");clearTimeout(lastToast);lastToast=setTimeout(()=>$("#toast").classList.remove("show"),2200);}
 function refresh(){
@@ -266,33 +267,29 @@ function nearest(kind,limit=3.1){
  return best;
 }
 function place(){
+ if(!roomJoined){toast("Сначала войдите в онлайн-комнату");return;}
  const dir=new THREE.Vector3();camera.getWorldDirection(dir);
  const p=camera.position.clone().add(dir.multiplyScalar(3.5));
  const x=THREE.MathUtils.clamp(p.x,-14,14),z=THREE.MathUtils.clamp(p.z,-12,12);
- const costs={shelf:1200,fridge:3500,checkout:2800,plant:450},cost=costs[buildMode]||0;
- if(money<cost){toast("Недостаточно денег");return;}
- money-=cost;selected=addFurniture(buildMode,x,z);buildMode=null;refresh();toast("Мебель установлена.");
+ const costs={shelf:1200,fridge:3500,checkout:2800,plant:450},cost=costs[buildMode]||0,kind=buildMode;
+ socket.emit("world:action",{type:"buy",kind,cost,x,z,rotation:yaw},result=>{
+  if(!result?.ok){toast(result?.error||"Не удалось разместить предмет");return;}
+  money=result.state.cash;stock=result.state.stock;refresh();buildMode=null;toast("Предмет добавлен в общий магазин.");
+ });
 }
 function interact(){
  if(buildMode){place();return;}
  const c=nearest("checkout",3.5);
- if(c){
-  if(stock<1){toast("Товары закончились. Закажите поставку.");return;}
-  stock--;money+=220;sales++;refresh();toast("Покупка пробита · +₽ 220");return;
- }
+ if(c){socket.emit("world:action",{type:"sale"},result=>{if(!result?.ok){toast(result?.error||"Продажа не прошла");return;}applyRoomState(result.state);toast("Покупка пробита · общая касса обновлена");});return;}
  const s=nearest("shelf",3.5);
- if(s){
-  if(stock<=0){toast("Нет товара на складе. Закажите поставку.");return;}
-  const count=Math.min(8,stock);stock-=count;refresh();toast("Выставлено товаров: "+count);return;
- }
- const f=nearest("fridge",3.5);
- if(f){toast("Холодильник: отдел охлаждённых продуктов.");return;}
+ if(s){socket.emit("world:action",{type:"restock"},result=>{if(!result?.ok){toast(result?.error||"Нет товара");return;}applyRoomState(result.state);toast("Полка пополнена из общего склада");});return;}
+ const fr=nearest("fridge",3.5);if(fr){toast("Холодильник: отдел охлаждённых продуктов.");return;}
  toast("Подойдите к кассе, стеллажу или холодильнику.");
 }
 $("#actionBtn").onclick=interact;
 $("#rotateObject").onclick=()=>{if(selected){selected.rotation.y+=Math.PI/2;toast("Предмет повёрнут");}else toast("Сначала разместите мебель");};
 const order=document.createElement("button");order.className="primary";order.textContent="ЗАКАЗАТЬ ПОСТАВКУ · ₽ 1 000";order.style.marginTop="8px";$("#buildPanel").appendChild(order);
-order.onclick=()=>{if(money<1000){toast("Недостаточно денег");return;}money-=1000;stock+=45;refresh();toast("Поставка принята: +45 товаров");};
+order.onclick=()=>{socket.emit("world:action",{type:"delivery"},result=>{if(!result?.ok){toast(result?.error||"Заказ не оформлен");return;}applyRoomState(result.state);toast("Общая поставка принята: +45 товаров");});};
 
 // Touch-first joystick and right-side swipe camera
 const joy=$("#joystick"),stick=$("#stick");
@@ -349,13 +346,57 @@ const keys={};
 addEventListener("keydown",e=>{keys[e.code]=true;if(e.code==="KeyE"||e.code==="Enter")interact();if(e.code==="KeyR"&&selected)selected.rotation.y+=Math.PI/2;});
 addEventListener("keyup",e=>keys[e.code]=false);
 
-// Simple multiplayer avatar relay
-const socket=window.io?.(),remote={};
-socket?.on("player:update",p=>{
- if(!remote[p.id]){const g=new THREE.Group();const b=new THREE.Mesh(new THREE.CapsuleGeometry(.23,.65,4,8),mat(0x55ad88));b.position.y=1;g.add(b);scene.add(g);remote[p.id]=g;}
- remote[p.id].position.set(p.x,0,p.z);remote[p.id].rotation.y=p.yaw;
-});
+// Online rooms, shared store state and visible co-op characters
+const socket=window.io?.();
+function applyRoomState(state){
+ if(!state)return;money=state.cash;stock=state.stock;sales=state.sales;refresh();
+ $("#roomLabel").textContent=state.code||roomCode;
+ if(Array.isArray(state.items))state.items.forEach(item=>{
+  if(objects.some(o=>o.netId===item.id))return;
+  const mesh=addFurniture(item.kind,item.x,item.z);mesh.rotation.y=item.rotation||0;
+  const o=objects[objects.length-1];o.netId=item.id;
+ });
+}
+function makeAvatar(p){
+ if(!p||p.id===myId)return;
+ if(remote[p.id])return remote[p.id];
+ const group=new THREE.Group();
+ const shirt=mat(0x55ad88,.75),face=mat(0xc58e6b,.8);
+ const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.22,.48,4,8),shirt);torso.position.y=1.08;group.add(torso);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.19,14,10),face);head.position.y=1.58;group.add(head);
+ const labelTex=canvasTexture((c,w,h)=>{c.fillStyle="#102522dd";c.fillRect(0,0,w,h);c.fillStyle="#e9fff2";c.font="bold 30px Arial";c.textAlign="center";c.fillText(String(p.name||"Игрок").slice(0,16),w/2,43);},256,64);
+ const label=new THREE.Sprite(new THREE.SpriteMaterial({map:labelTex,transparent:true}));label.position.y=2.05;label.scale.set(1.5,.38,1);group.add(label);
+ scene.add(group);remote[p.id]=group;return group;
+}
+function renderPlayers(players){
+ $("#online").textContent=(players.length||1)+"/4";
+ $("#roomPlayers").innerHTML=players.map(p=>'<span class="room-player">'+String(p.name).replace(/[<>]/g,"")+'</span>').join("");
+ players.forEach(p=>{const a=makeAvatar(p);if(a){a.position.set(p.x||0,0,p.z||0);a.rotation.y=p.yaw||0;}});
+}
+function enterRoom(result){
+ if(!result?.ok){$("#lobbyError").textContent=result?.error||"Не удалось войти";return;}
+ roomJoined=true;myId=result.id;roomCode=result.state.code;
+ $("#lobby").classList.add("hidden");applyRoomState(result.state);renderPlayers(result.state.players||[]);
+ (result.state.players||[]).forEach(makeAvatar);
+ toast("Вы в магазине "+roomCode+". Игроков: "+(result.state.players||[]).length+"/4");
+}
+function playerName(){return $("#playerName").value.trim()||"Игрок";}
+$("#createRoom").onclick=()=>{if(!socket)return $("#lobbyError").textContent="Сервер пока недоступен";$("#lobbyError").textContent="Создаём магазин...";socket.emit("room:create",{name:playerName()},enterRoom);};
+$("#joinRoom").onclick=()=>{if(!socket)return $("#lobbyError").textContent="Сервер пока недоступен";socket.emit("room:join",{name:playerName(),code:$("#roomCode").value},enterRoom);};
+socket?.on("player:update",p=>{const a=makeAvatar(p);if(a){a.position.set(p.x||0,0,p.z||0);a.rotation.y=p.yaw||0;}});
+socket?.on("player:joined",p=>{makeAvatar(p);toast((p.name||"Игрок")+" присоединился");});
 socket?.on("player:left",id=>{if(remote[id])scene.remove(remote[id]);delete remote[id];});
+socket?.on("room:players",renderPlayers);
+socket?.on("world:event",event=>{
+ if(event.type==="furniture"&&event.item){
+  const item=event.item;
+  if(!objects.some(o=>o.netId===item.id)){const mesh=addFurniture(item.kind,item.x,item.z);mesh.rotation.y=item.rotation||0;objects[objects.length-1].netId=item.id;}
+ }
+ if(event.state)applyRoomState(event.state);
+ if(event.type==="restock")applyRoomState(event.state);
+});
+socket?.on("connect",()=>{$("#lobbyError").textContent="Сервер онлайн. Создайте комнату или введите код друга.";});
+socket?.on("connect_error",()=>{$("#lobbyError").textContent="Нет связи с сервером. Обновите страницу через минуту.";});
 
 const clock=new THREE.Clock();let sendAt=0;
 function animate(now){
@@ -369,8 +410,8 @@ function animate(now){
  camera.position.z=THREE.MathUtils.clamp(camera.position.z,-13.1,13.1);
  camera.rotation.order="YXZ";camera.rotation.y=yaw;camera.rotation.x=pitch;
  updateShoppers(dt,t);
- if(socket&&now-sendAt>100){socket.emit("player:update",{x:camera.position.x,z:camera.position.z,yaw});sendAt=now;}
- $("#online").textContent=String(1+Object.keys(remote).length);
+ if(socket&&roomJoined&&now-sendAt>100){socket.emit("player:update",{x:camera.position.x,z:camera.position.z,yaw});sendAt=now;}
+ if(roomJoined)$("#online").textContent=String(1+Object.keys(remote).length)+"/4";
  renderer.render(scene,camera);
 }
 requestAnimationFrame(animate);
