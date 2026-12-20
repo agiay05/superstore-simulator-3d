@@ -1,4 +1,6 @@
 import { Client, Room } from '@colyseus/core';
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { clampPlayerPosition, movementWithinLimit, customerRating, customerSatisfaction } from '@marketverse/shared';
 
 type Player = { sessionId: string; name: string; x: number; z: number; skin: string; lastMoveAt: number };
@@ -15,6 +17,19 @@ type Customer = {
 const WHOLESALE_COST = 8;
 const SELL_PRICE = 12;
 const DELIVERY_UNITS = 6;
+type PersistedStore = {
+  version: 1;
+  cash: number;
+  level: number;
+  inventory: Record<string, number>;
+  salesCount: number;
+  totalRevenue: number;
+  servedCustomers: number;
+  lostCustomers: number;
+  satisfactionPoints: number;
+  deliveryCursor: number;
+};
+
 const PRODUCTS = [
   { id: 'vegetables-01', name: 'Картофель', price: 2 }, { id: 'vegetables-02', name: 'Морковь', price: 2.2 },
   { id: 'fruits-01', name: 'Яблоки', price: 2.5 }, { id: 'fruits-02', name: 'Бананы', price: 3.2 },
@@ -27,6 +42,8 @@ const PRODUCTS = [
 export class StoreRoom extends Room {
   maxClients = 6;
   private players = new Map<string, Player>();
+  private roomCode = '';
+  private persistenceQueue: Promise<void> = Promise.resolve();
   private customers = new Map<string, Customer>();
   private cash = 40;
   private level = 1;
@@ -51,6 +68,56 @@ export class StoreRoom extends Room {
   private satisfactionPoints = 0;
   private get rating() { return customerRating(this.servedCustomers, this.lostCustomers, this.satisfactionPoints, this.servedCustomers + this.lostCustomers); }
 
+  private async loadPersistedStore() {
+    const directory = process.env.MARKETVERSE_DATA_DIR?.trim();
+    if (!directory) return;
+    const filePath = join(directory, encodeURIComponent(this.roomCode) + '.json');
+    try {
+      const saved = JSON.parse(await readFile(filePath, 'utf8')) as Partial<PersistedStore>;
+      if (saved.version !== 1) return;
+      if (Number.isFinite(saved.cash)) this.cash = Math.max(0, Math.min(1_000_000_000, Number(saved.cash)));
+      if (Number.isFinite(saved.level)) this.level = Math.max(1, Math.min(50, Math.floor(Number(saved.level))));
+      if (saved.inventory && typeof saved.inventory === 'object') {
+        for (const product of PRODUCTS) {
+          const amount = Number(saved.inventory[product.id]);
+          if (Number.isFinite(amount)) this.inventory[product.id] = Math.max(0, Math.floor(amount));
+        }
+      }
+      if (Number.isFinite(saved.salesCount)) this.salesCount = Math.max(0, Math.floor(Number(saved.salesCount)));
+      if (Number.isFinite(saved.totalRevenue)) this.totalRevenue = Math.max(0, Number(saved.totalRevenue));
+      if (Number.isFinite(saved.servedCustomers)) this.servedCustomers = Math.max(0, Math.floor(Number(saved.servedCustomers)));
+      if (Number.isFinite(saved.lostCustomers)) this.lostCustomers = Math.max(0, Math.floor(Number(saved.lostCustomers)));
+      if (Number.isFinite(saved.satisfactionPoints)) this.satisfactionPoints = Math.max(0, Number(saved.satisfactionPoints));
+      if (Number.isFinite(saved.deliveryCursor)) this.deliveryCursor = Math.max(0, Math.floor(Number(saved.deliveryCursor))) % PRODUCTS.length;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') console.error('MARKETVERSE save load failed:', error);
+    }
+  }
+
+  private persistStore() {
+    const directory = process.env.MARKETVERSE_DATA_DIR?.trim();
+    if (!directory) return;
+    const snapshot: PersistedStore = {
+      version: 1,
+      cash: this.cash,
+      level: this.level,
+      inventory: { ...this.inventory },
+      salesCount: this.salesCount,
+      totalRevenue: this.totalRevenue,
+      servedCustomers: this.servedCustomers,
+      lostCustomers: this.lostCustomers,
+      satisfactionPoints: this.satisfactionPoints,
+      deliveryCursor: this.deliveryCursor,
+    };
+    const filePath = join(directory, encodeURIComponent(this.roomCode) + '.json');
+    this.persistenceQueue = this.persistenceQueue.then(async () => {
+      await mkdir(directory, { recursive: true });
+      const temporaryPath = filePath + '.tmp';
+      await writeFile(temporaryPath, JSON.stringify(snapshot), 'utf8');
+      await rename(temporaryPath, filePath);
+    }).catch((error) => console.error('MARKETVERSE save failed:', error));
+  }
+
   private publishStore() {
     this.broadcast('store-update', {
       cash: this.cash,
@@ -67,6 +134,7 @@ export class StoreRoom extends Room {
       served: this.servedCustomers,
       lost: this.lostCustomers,
     });
+    this.persistStore();
   }
 
   private sendStore(client: Client) {
@@ -87,8 +155,10 @@ export class StoreRoom extends Room {
     });
   }
 
-  onCreate(options: { code?: string }) {
-    this.setMetadata({ code: (options.code ?? this.roomId).trim().toUpperCase() });
+  async onCreate(options: { code?: string }) {
+    this.roomCode = (options.code ?? this.roomId).trim().toUpperCase();
+    this.setMetadata({ code: this.roomCode });
+    await this.loadPersistedStore();
     this.onMessage('sync', (client) => {
       client.send('customers', [...this.customers.values()]);
       this.sendStore(client);
@@ -272,6 +342,11 @@ export class StoreRoom extends Room {
     this.broadcast('player-state', player, { except: client });
     client.send('customers', [...this.customers.values()]);
     this.sendStore(client);
+  }
+
+  async onDispose() {
+    this.persistStore();
+    await this.persistenceQueue;
   }
 
   onLeave(client: Client) {
