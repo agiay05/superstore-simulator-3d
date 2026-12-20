@@ -2,277 +2,379 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
 
 const $=s=>document.querySelector(s);
 const scene=new THREE.Scene();
-scene.background=new THREE.Color(0x172326);
-scene.fog=new THREE.Fog(0x172326,34,72);
-const camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.1,100);
-camera.position.set(0,1.7,9);
+scene.background=new THREE.Color(0x9caeaa);
+scene.fog=new THREE.Fog(0x9caeaa,42,92);
+const camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.08,120);
+camera.position.set(0,1.68,10);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:"high-performance"});
-renderer.setPixelRatio(Math.min(devicePixelRatio,1.35));
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
 renderer.setSize(innerWidth,innerHeight);
-renderer.shadowMap.enabled=true;
-renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure=1.25;
+renderer.toneMappingExposure=1.12;
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 $("#game").appendChild(renderer.domElement);
 
-scene.add(new THREE.HemisphereLight(0xdce9e7,0x353c39,1.15));
-const sun=new THREE.DirectionalLight(0xfff0d8,2.1);
-sun.position.set(-8,14,9); sun.castShadow=true;
-sun.shadow.mapSize.set(2048,2048); sun.shadow.camera.left=-18; sun.shadow.camera.right=18;
-sun.shadow.camera.top=18; sun.shadow.camera.bottom=-18; sun.shadow.bias=-0.00015; scene.add(sun);
+scene.add(new THREE.HemisphereLight(0xe8f1ef,0x64645b,1.55));
+const keyLight=new THREE.DirectionalLight(0xffefd9,2.1);
+keyLight.position.set(-12,18,8);keyLight.castShadow=true;
+keyLight.shadow.mapSize.set(2048,2048);
+keyLight.shadow.camera.left=-22;keyLight.shadow.camera.right=22;
+keyLight.shadow.camera.top=22;keyLight.shadow.camera.bottom=-22;
+keyLight.shadow.bias=-.0002;scene.add(keyLight);
+const fill=new THREE.AmbientLight(0xffffff,.25);scene.add(fill);
 
-const material=(color,roughness=.7,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
-const mats={
- floor:material(0x777d7a,.32),wall:material(0xd8d8d1,.82),wood:material(0x76513a,.42),
- dark:material(0x172323,.32,.25),metal:material(0x667474,.28,.78),glass:material(0x9bc4c5,.12,.35),
- green:material(0x397d50,.65),white:material(0xf1f0e9,.35),
- trim:material(0x293738,.3,.55),shelfEdge:material(0x9a6d4c,.38)
+const mat=(color,rough=.65,metal=0)=>new THREE.MeshStandardMaterial({color,roughness:rough,metalness:metal});
+const M={
+ wall:mat(0xe1e0d9,.86),floor:mat(0xaaa9a1,.42),tile:mat(0xbab9b1,.38),
+ ceiling:mat(0xf0f0eb,.8),metal:mat(0x566565,.28,.78),dark:mat(0x182b2a,.32,.25),
+ wood:mat(0x76513a,.43),edge:mat(0xa87950,.4),glass:mat(0x9ac4c6,.15,.25),
+ green:mat(0x1e604d,.48),white:mat(0xf7f4e9,.42),black:mat(0x202728,.4),
+ red:mat(0xb94f3d,.45),yellow:mat(0xd5a53a,.48)
 };
-function packageMaterial(base,label){
- const c=document.createElement("canvas");c.width=128;c.height=192;
- const x=c.getContext("2d");x.fillStyle=base;x.fillRect(0,0,128,192);
- x.fillStyle="rgba(255,255,255,.16)";x.fillRect(8,0,10,192);
- x.fillStyle="rgba(0,0,0,.12)";x.fillRect(0,0,128,18);
- x.fillStyle="#fff";x.font="bold 17px Arial";x.textAlign="center";x.fillText(label,64,105);
- x.fillStyle="rgba(255,255,255,.75)";x.fillRect(28,124,72,4);
- x.fillStyle="rgba(0,0,0,.2)";x.fillRect(0,174,128,18);
- const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;
- return new THREE.MeshStandardMaterial({map:t,roughness:.48,metalness:.02});
+function box(parent,w,h,d,x,y,z,material,opts={}){
+ const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);
+ mesh.position.set(x,y,z);mesh.castShadow=opts.cast!==false;mesh.receiveShadow=true;
+ parent.add(mesh);return mesh;
 }
-const productLooks=[
- packageMaterial("#c84c36","FRESH"),packageMaterial("#d29a32","FOOD"),
- packageMaterial("#278c83","DAIRY"),packageMaterial("#4d78a9","JUICE"),
- packageMaterial("#6d984c","GREEN"),packageMaterial("#a64c63","SNACK")
-];
-function cube(parent,w,h,d,x,y,z,mat){
- const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
- mesh.position.set(x,y,z); mesh.castShadow=true; mesh.receiveShadow=true; parent.add(mesh); return mesh;
+function cylinder(parent,rt,rb,h,x,y,z,material,segments=18){
+ const mesh=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,segments),material);
+ mesh.position.set(x,y,z);mesh.castShadow=true;parent.add(mesh);return mesh;
 }
-const floor=cube(scene,28,.2,24,0,-.1,0,mats.floor);
-cube(scene,28,.22,24,0,4.05,0,material(0xe1e3df,.72));
-cube(scene,28,4,.25,0,1.9,-12,mats.wall);
-cube(scene,.25,4,24,-14,1.9,0,mats.wall);
-cube(scene,.25,4,24,14,1.9,0,mats.wall);
-cube(scene,28,.18,.12,0,.08,-11.82,material(0x9ba99e));
-for(let x=-10;x<=10;x+=5) cube(scene,.04,3.3,.04,x,2,-11.82,material(0xc8d1ca));
-for(let x=-10;x<=10;x+=5){
- cube(scene,2.6,.055,.72,x,3.89,0,material(0x263536,.3,.3));
- cube(scene,2.38,.025,.5,x,3.84,0,material(0xfff2d8,.22));
- const lamp=new THREE.PointLight(0xffedce,32,12); lamp.position.set(x,3.55,0); scene.add(lamp);
+function canvasTexture(draw,w=256,h=256){
+ const c=document.createElement("canvas");c.width=w;c.height=h;draw(c.getContext("2d"),w,h);
+ const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;
 }
-for(let x=-4;x<=4;x+=2) cube(scene,1.85,2.8,.06,x,1.4,11.82,mats.glass);
+const floorTex=canvasTexture((c,w,h)=>{
+ c.fillStyle="#aaa9a2";c.fillRect(0,0,w,h);
+ for(let y=0;y<h;y+=64)for(let x=0;x<w;x+=64){
+  c.fillStyle=((x+y)/64)%2?"#b5b4ac":"#a4a49d";c.fillRect(x+1,y+1,62,62);
+  c.strokeStyle="#8e918c";c.lineWidth=2;c.strokeRect(x+1,y+1,62,62);
+ }
+},256,256);
+floorTex.wrapS=floorTex.wrapT=THREE.RepeatWrapping;floorTex.repeat.set(7,6);
+const floorMat=new THREE.MeshStandardMaterial({map:floorTex,roughness:.48});
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(34,29),floorMat);
+floor.rotation.x=-Math.PI/2;floor.position.y=-.12;floor.receiveShadow=true;scene.add(floor);
+box(scene,34,.24,29,0,-.25,0,mat(0x777d78));
+box(scene,34,.22,29,0,4.2,0,M.ceiling);
+box(scene,34,4.25,.25,0,1.95,-14.5,M.wall);
+box(scene,.25,4.25,29,-17,1.95,0,M.wall);
+box(scene,.25,4.25,29,17,1.95,0,M.wall);
+box(scene,34,.16,.15,0,.1,-14.34,mat(0x9ba69f));
+box(scene,34,.16,.15,0,.1,14.34,mat(0x9ba69f));
 
-const objects=[];
-function addProduct(parent,x,y,z,color){
- const g=new THREE.Group();g.position.set(x,y,z);parent.add(g);
- const type=(Math.floor((x+4)*13)+Math.floor(y*7)+Math.floor(z*9))%3;
- const mat=productLooks[Math.abs(color)%productLooks.length];
- if(type===0){
-  const body=new THREE.Mesh(new THREE.CylinderGeometry(.105,.105,.32,20),mat);
-  body.position.y=.17;body.castShadow=true;g.add(body);
-  const lid=new THREE.Mesh(new THREE.CylinderGeometry(.108,.108,.025,20),mats.metal);lid.position.y=.34;g.add(lid);
+// Window bays and wall trim
+for(let x=-13;x<=13;x+=4.3){
+ box(scene,3.8,1.25,.08,x,2.65,-14.34,M.glass);
+ box(scene,.055,1.3,.12,x-1.9,2.65,-14.27,M.metal);
+ box(scene,.055,1.3,.12,x+1.9,2.65,-14.27,M.metal);
+}
+box(scene,34,.12,.18,0,.24,-14.25,M.dark);
+
+// Ceiling light panels and practical pools of light
+for(let x=-13;x<=13;x+=6.5)for(let z=-10;z<=10;z+=7){
+ box(scene,3.1,.07,1.25,x,4.05,z,mat(0x3c4846,.3,.2));
+ box(scene,2.85,.035,1.02,x,4.005,z,mat(0xfff3d7,.25));
+ const p=new THREE.PointLight(0xffe9c9,28,12,1.7);p.position.set(x,3.7,z);scene.add(p);
+}
+
+// Retail signs
+function sign(text,x,z,color="#173c35"){
+ const tex=canvasTexture((c,w,h)=>{
+  c.fillStyle="#18352f";c.fillRect(0,0,w,h);
+  c.fillStyle="#eaf4e9";c.font="bold 34px Arial";c.textAlign="center";c.textBaseline="middle";c.fillText(text,w/2,h/2);
+ },512,128);
+ const m=new THREE.MeshBasicMaterial({map:tex});
+ const s=new THREE.Mesh(new THREE.PlaneGeometry(3.2,.8),m);s.position.set(x,3.25,z);scene.add(s);
+ box(scene,3.25,.06,.12,x,3.68,z, M.dark);
+}
+sign("FRESH FOOD",-10,-10.7);sign("DRINKS",-3,-10.7);sign("DAIRY",4,-10.7);sign("SNACKS",11,-10.7);
+
+// Product package library with designed labels
+const palette=[
+ ["#c84c38","FRESH"],["#d3a13a","FOOD"],["#258a7e","MILK"],
+ ["#477da9","JUICE"],["#719a4c","GREEN"],["#a64d62","SNACK"],
+ ["#e0e0d7","HOME"],["#805caa","COFFEE"]
+];
+const packageMats=palette.map(([color,label])=>{
+ const t=canvasTexture((c,w,h)=>{
+  c.fillStyle=color;c.fillRect(0,0,w,h);
+  c.fillStyle="rgba(255,255,255,.2)";c.fillRect(12,0,13,h);
+  c.fillStyle="rgba(0,0,0,.14)";c.fillRect(0,0,w,25);
+  c.fillStyle="#fff";c.textAlign="center";c.font="bold 24px Arial";c.fillText(label,w/2,104);
+  c.fillStyle="rgba(255,255,255,.8)";c.fillRect(38,125,w-76,5);
+  c.fillStyle="rgba(0,0,0,.2)";c.fillRect(0,h-18,w,18);
+ },128,160);
+ return new THREE.MeshStandardMaterial({map:t,roughness:.52});
+});
+const productTypes=["Коробка","Бутылка","Банка","Пакет"];
+function product(parent,x,y,z,index,scale=1){
+ const g=new THREE.Group();g.position.set(x,y,z);g.scale.setScalar(scale);parent.add(g);
+ const type=index%4,m=packageMats[index%packageMats.length];
+ if(type===1){
+  const b=cylinder(g,.105,.12,.34,0,.18,0,m,20);
+  cylinder(g,.047,.047,.045,0,.37,0,M.yellow,16);
+  const band=new THREE.Mesh(new THREE.CylinderGeometry(.108,.108,.11,20,1,true),mat(0xffffff,.25));
+  band.position.y=.2;g.add(band);
+ }else if(type===2){
+  cylinder(g,.115,.115,.29,0,.15,0,m,20);
+  cylinder(g,.12,.12,.035,0,.31,0,M.metal,20);
  }else{
-  const body=new THREE.Mesh(new THREE.BoxGeometry(.23,.34,.19),mat);
-  body.position.y=.18;body.castShadow=true;body.receiveShadow=true;g.add(body);
-  const cap=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.035,12),material(0xe9e5d7,.25));
-  cap.position.set(.04,.37,0);g.add(cap);
+  const b=new THREE.Mesh(new THREE.BoxGeometry(.23,.34,.19),m);b.position.y=.18;b.castShadow=true;g.add(b);
+  box(g,.18,.035,.2,0,.36,0,M.white,{cast:false});
  }
  return g;
 }
-function makeShelf(x,z){
- const g=new THREE.Group();g.position.set(x,0,z);
- cube(g,2.35,.16,.92,0,.13,0,mats.dark);
+
+// Gondola shelves: steel frame, wood-look shelves, stocked product rows
+const objects=[];
+function shelf(x,z,rotation=0){
+ const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=rotation;scene.add(g);
+ box(g,2.65,.17,1.05,0,.13,0,M.dark);
  for(const side of [-1,1]){
-  cube(g,.055,2.05,.08,side*1.1,1.08,-.39,mats.metal);
-  for(let h=.35;h<2.1;h+=.16) cube(g,.065,.025,.1,side*1.1,h,-.39,mats.trim);
+  box(g,.065,2.25,.08,side*1.25,1.17,-.43,M.metal);
+  box(g,.065,2.25,.08,side*1.25,1.17,.43,M.metal);
+  for(let k=0;k<8;k++)box(g,.08,.025,.12,side*1.25,.32+k*.26,-.43,M.edge);
  }
- for(let level=0;level<4;level++){
-  const y=.42+level*.48;
-  cube(g,2.28,.075,.82,0,y,0,mats.wood);
-  cube(g,2.3,.035,.045,0,y+.045,.42,mats.shelfEdge);
-  for(let i=0;i<5;i++) addProduct(g,-.86+i*.43,y+.22,-.08,(i+level)%5);
- }
- objects.push({kind:"shelf",mesh:g,cost:1200});scene.add(g);return g;
-}
-function make(kind,x,z){
- if(kind==="shelf") return makeShelf(x,z);
- const g=new THREE.Group(); g.position.set(x,0,z);
- if(kind==="fridge"){
-  cube(g,1.55,2.1,.9,0,1.05,0,material(0x9eafb0,.3,.35));
-  cube(g,1.35,1.78,.035,0,1.12,.47,material(0x6f9ca0,.22,.2));
-  cube(g,.05,1.5,.05,.57,1.1,.51,mats.metal);
-  cube(g,1.58,.08,.92,0,2.12,0,mats.dark);
-  for(let i=0;i<4;i++) cube(g,1.25,.035,.7,0,.55+i*.38,0,mats.metal);
- } else if(kind==="checkout"){
-  cube(g,2.1,.95,1.1,0,.48,0,material(0x354b4a));
-  cube(g,1.3,.12,.9,-.15,1,0,material(0x1d2829));
-  cube(g,.5,.08,.5,.65,1.12,-.1,material(0x1b2425));
-  cube(g,.3,.25,.04,.65,1.25,-.35,material(0x8bc4a7));
- } else {
-  cube(g,.5,.45,.5,0,.22,0,material(0x986346));
-  cube(g,.08,.8,.08,0,.8,0,mats.green);
-  for(let i=0;i<7;i++){
-   const a=i*Math.PI*2/7,leaf=cube(g,.18,.42,.09,Math.cos(a)*.22,1.05,Math.sin(a)*.22,material(i%2?0x4e985e:0x70ad6c));
-   leaf.rotation.z=-Math.cos(a)*.6; leaf.rotation.x=Math.sin(a)*.5;
+ for(let level=0;level<5;level++){
+  const y=.42+level*.42;
+  box(g,2.52,.07,.94,0,y,0,M.wood);
+  box(g,2.54,.035,.055,0,y+.045,.48,M.edge);
+  for(let i=0;i<8;i++){
+   const p=product(g,-1.08+i*.31,y+.07,-.12,(i+level*3)%8,.82);
+   p.userData={kind:"product",stock:true};
   }
  }
- scene.add(g); objects.push({kind,mesh:g,cost:kind==="fridge"?3500:kind==="checkout"?2800:450}); return g;
+ objects.push({kind:"shelf",mesh:g,cost:1200});return g;
 }
-makeShelf(-4,-3.5); makeShelf(0,-3.5); makeShelf(4,-3.5);
-make("fridge",-9,-7); make("fridge",9,-7); make("checkout",8,8);
-make("plant",-11,8); make("plant",11,8);
+shelf(-10,-5);shelf(-5,-5);shelf(0,-5);shelf(5,-5);shelf(10,-5);
+shelf(-10,2,Math.PI/2);shelf(10,2,Math.PI/2);
 
-let money=25000,buildMode=null,selected=null,yaw=0,pitch=0,locked=false;
-let stock=36,orders=0,customers=0,toastTimer;
-function toast(message){
- $("#toast").textContent=message; $("#toast").classList.add("show");
- clearTimeout(toastTimer); toastTimer=setTimeout(()=>$("#toast").classList.remove("show"),2300);
+// Refrigerated wall cases with glass doors, shelves and goods
+function fridge(x,z){
+ const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);
+ box(g,2.7,2.45,.95,0,1.22,0,M.dark);
+ box(g,2.5,2.22,.75,0,1.28,-.04,mat(0x8eaaa8,.32,.22));
+ for(let k=0;k<4;k++){
+  box(g,2.35,.045,.67,0,.48+k*.47,.05,M.metal);
+  for(let i=0;i<7;i++)product(g,-1.02+i*.34,.55+k*.47,.13,(i+k+2)%8,.76);
+ }
+ for(let i=0;i<3;i++){
+  box(g,.76,2.12,.045,-.82+i*.82,1.25,.47,M.glass);
+  box(g,.035,1.65,.045,-.48+i*.82,1.28,.51,M.metal);
+ }
+ box(g,2.75,.12,1,0,2.47,0,M.dark);
+ objects.push({kind:"fridge",mesh:g,cost:3500});return g;
 }
+fridge(-14,-8);fridge(14,-8);
+
+// Checkout islands and conveyor details
+function checkout(x,z){
+ const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);
+ box(g,2.8,1.02,1.3,0,.52,0,mat(0x263b39,.35,.2));
+ box(g,1.8,.12,1.15,-.35,1.1,0,mat(0x1a2424,.25,.3));
+ box(g,.7,.08,.9,.95,1.1,-.05,M.metal);
+ box(g,.42,.3,.08,.95,1.28,-.4,mat(0x162626,.22));
+ box(g,.34,.21,.025,.95,1.29,-.445,mat(0x8ad3ad,.18));
+ box(g,.12,.75,.12,-1.12,.85,0,M.metal);
+ box(g,.75,.06,.5,-1.12,1.24,0,M.dark);
+ const scanner=new THREE.PointLight(0x48ff9b,2,1.8);scanner.position.set(.9,1.35,-.3);g.add(scanner);
+ objects.push({kind:"checkout",mesh:g,cost:2800});return g;
+}
+checkout(-12,10);checkout(-7,10);
+
+// Decor, plants, wall posters
+function plant(x,z){
+ const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);
+ cylinder(g,.34,.42,.48,0,.24,0,mat(0x765342),24);
+ cylinder(g,.3,.34,.08,0,.5,0,mat(0x3d2921),24);
+ cylinder(g,.055,.07,.85,0,.92,0,mat(0x3c7950),12);
+ for(let i=0;i<9;i++){
+  const a=i*Math.PI*2/9;
+  const leaf=new THREE.Mesh(new THREE.SphereGeometry(.22,12,10),mat(i%2?0x3e8752:0x5d9d60));
+  leaf.scale.set(.55,1.65,.45);leaf.position.set(Math.cos(a)*.23,1.12+Math.sin(i*2)*.12,Math.sin(a)*.23);leaf.rotation.z=-Math.cos(a)*.7;g.add(leaf);
+ }
+ objects.push({kind:"plant",mesh:g,cost:450});
+}
+plant(-15,12);plant(15,12);
+
+// Human shoppers with heads, hair, torsos, arms, legs and baskets
+const peopleMats=[0x476d86,0x9a6a4e,0x557c5c,0x80618e,0xb17b42,0x5d6b79].map(c=>mat(c,.75));
+const skin=mat(0xc58e6b,.8),hair=mat(0x382d27,.85),shoe=mat(0x222728,.7);
+const shoppers=[];
+function shopper(x,z,i){
+ const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);
+ const body=new THREE.Group();g.add(body);
+ const shirt=peopleMats[i%peopleMats.length];
+ const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.22,.48,4,8),shirt);torso.position.y=1.08;torso.castShadow=true;body.add(torso);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.19,16,12),skin);head.position.y=1.58;head.castShadow=true;body.add(head);
+ const haircap=new THREE.Mesh(new THREE.SphereGeometry(.195,16,8,0,Math.PI*2,0,Math.PI/2),hair);haircap.position.y=1.62;body.add(haircap);
+ const arms=[],legs=[];
+ for(const side of [-1,1]){
+  const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.065,.42,3,7),skin);arm.position.set(side*.29,1.08,.015);arm.rotation.z=side*.16;body.add(arm);arms.push(arm);
+  const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.085,.42,3,7),mat(0x343b40));leg.position.set(side*.12,.42,0);body.add(leg);legs.push(leg);
+  const foot=new THREE.Mesh(new THREE.BoxGeometry(.16,.09,.28),shoe);foot.position.set(side*.12,.13,-.04);body.add(foot);
+ }
+ const basket=new THREE.Group();basket.position.set(.38,.62,-.08);g.add(basket);
+ box(basket,.45,.28,.34,0,0,0,mat(0x7d8f87,.55,.3));
+ for(let k=0;k<5;k++)box(basket,.025,.26,.36,-.2+k*.1,0,0,M.metal);
+ const cart=new THREE.Group();cart.position.set(.48,.35,.65);g.add(cart);
+ box(cart,.62,.38,.8,0,.45,0,mat(0x899894,.45,.5));
+ for(let k=0;k<5;k++)box(cart,.025,.35,.82,-.3+k*.15,.45,0,M.metal);
+ for(const sx of [-.24,.24])for(const sz of [-.3,.3])cylinder(cart,.075,.075,.06,sx,.12,sz,shoe,12).rotation.x=Math.PI/2;
+ const state={mesh:g,body,arms,legs,cart,phase:i*1.4,target:new THREE.Vector3(x,0,z),mode:"browse",timer:2+i*.7,walk:0,products:0};
+ shoppers.push(state);return state;
+}
+for(let i=0;i<7;i++)shopper(-13+i*4,7+(i%2)*2,i);
+
+// Aisle floor markers and checkout queue guide
+for(let x=-14;x<=14;x+=2.5){
+ const line=box(scene,.025,.012,12,x,.015,8,mat(0x8e928b),{cast:false});
+}
+for(let i=0;i<4;i++){
+ const marker=new THREE.Mesh(new THREE.CircleGeometry(.12,16),mat(0xe7d59b));marker.rotation.x=-Math.PI/2;marker.position.set(-10+i*.65,.025,8.5);scene.add(marker);
+}
+
+// Game state and HUD
+let money=25000,stock=120,sales=0,buildMode=null,selected=null,yaw=0,pitch=0;
+let joyX=0,joyY=0,lastToast=0;
+function toast(s){$("#toast").textContent=s;$("#toast").classList.add("show");clearTimeout(lastToast);lastToast=setTimeout(()=>$("#toast").classList.remove("show"),2200);}
 function refresh(){
  $("#cash").textContent="₽ "+money.toLocaleString("ru-RU");
- $("#customers").textContent=String(customers);
+ $("#customers").textContent=String(shoppers.length);
+ const s=$("#cash");s.title="Продажи: "+sales+" · Остаток товара: "+stock;
 }
-function panel(show){$("#buildPanel").classList.toggle("hidden",!show);}
+function panel(v){$("#buildPanel").classList.toggle("hidden",!v);}
 $("#menuToggle").onclick=()=>panel($("#buildPanel").classList.contains("hidden"));
 $("#closePanel").onclick=()=>panel(false);
-$("#playMode").onclick=()=>{buildMode=null;panel(false);toast("Магазин открыт. Подойдите к полкам или кассе.");};
-document.querySelectorAll("[data-build]").forEach(button=>{
- button.addEventListener("click",()=>{
-  buildMode=button.dataset.build; panel(false);
-  toast("Предмет появится перед вами. Нажмите «ВЗАИМОДЕЙСТВИЕ» для установки.");
- });
+$("#playMode").onclick=()=>{buildMode=null;panel(false);toast("Магазин открыт. Обслуживайте покупателей и пополняйте полки.");};
+document.querySelectorAll("[data-build]").forEach(b=>b.onclick=()=>{
+ buildMode=b.dataset.build;panel(false);
+ toast("Режим размещения: подойдите к месту и нажмите «ВЗАИМОДЕЙСТВИЕ».");
 });
-
-const ray=new THREE.Raycaster(),center=new THREE.Vector2(0,0);
-function groundPoint(){
- // Mobile placement must not depend on aiming the camera down at the floor.
- // Place the selected item a short distance in front of the player instead.
- const direction=new THREE.Vector3(); camera.getWorldDirection(direction);
- const p=camera.position.clone().add(direction.multiplyScalar(3.2));
- return new THREE.Vector3(THREE.MathUtils.clamp(p.x,-11,11),0,THREE.MathUtils.clamp(p.z,-9,9));
+function addFurniture(kind,x,z){
+ if(kind==="shelf")return shelf(x,z);
+ if(kind==="fridge")return fridge(x,z);
+ if(kind==="checkout")return checkout(x,z);
+ return plant(x,z);
 }
-function placeObject(){
- const p=groundPoint(); if(!p){toast("Посмотрите на пол, чтобы разместить предмет");return;}
- const costs={shelf:1200,fridge:3500,checkout:2800,plant:450},cost=costs[buildMode];
- if(money<cost){toast("Недостаточно денег");return;}
- const x=THREE.MathUtils.clamp(p.x,-11,11),z=THREE.MathUtils.clamp(p.z,-9,9);
- money-=cost; selected=make(buildMode,x,z); refresh(); buildMode=null;
- toast("Предмет установлен. Его можно повернуть кнопкой ↻.");
-}
-function nearestObject(kind,maxDistance=3.2){
- let best=null,dist=maxDistance;
+function nearest(kind,limit=3.1){
+ let best=null,dist=limit;
  for(const o of objects){if(kind&&o.kind!==kind)continue;const d=o.mesh.position.distanceTo(camera.position);if(d<dist){best=o;dist=d;}}
  return best;
 }
+function place(){
+ const dir=new THREE.Vector3();camera.getWorldDirection(dir);
+ const p=camera.position.clone().add(dir.multiplyScalar(3.5));
+ const x=THREE.MathUtils.clamp(p.x,-14,14),z=THREE.MathUtils.clamp(p.z,-12,12);
+ const costs={shelf:1200,fridge:3500,checkout:2800,plant:450},cost=costs[buildMode]||0;
+ if(money<cost){toast("Недостаточно денег");return;}
+ money-=cost;selected=addFurniture(buildMode,x,z);buildMode=null;refresh();toast("Мебель установлена.");
+}
 function interact(){
- if(buildMode){placeObject();return;}
- const checkout=nearestObject("checkout",3.3);
- if(checkout){
-  if(stock<=0){toast("На складе нет товара. Закажите поставку.");return;}
-  stock--; money+=180; orders++; refresh();
-  toast("Покупка оформлена: +₽ 180. Остаток товара: "+stock); return;
+ if(buildMode){place();return;}
+ const c=nearest("checkout",3.5);
+ if(c){
+  if(stock<1){toast("Товары закончились. Закажите поставку.");return;}
+  stock--;money+=220;sales++;refresh();toast("Покупка пробита · +₽ 220");return;
  }
- const shelf=nearestObject("shelf",3.2);
- if(shelf){
-  if(stock>=99){toast("Склад заполнен");return;}
-  stock=Math.min(99,stock+6); refresh(); toast("Вы пополнили полку. Запас: "+stock); return;
+ const s=nearest("shelf",3.5);
+ if(s){
+  if(stock<=0){toast("Нет товара на складе. Закажите поставку.");return;}
+  const count=Math.min(8,stock);stock-=count;refresh();toast("Выставлено товаров: "+count);return;
  }
- toast("Подойдите к стеллажу или кассе. Нажмите действие рядом с ними.");
+ const f=nearest("fridge",3.5);
+ if(f){toast("Холодильник: отдел охлаждённых продуктов.");return;}
+ toast("Подойдите к кассе, стеллажу или холодильнику.");
 }
 $("#actionBtn").onclick=interact;
-$("#rotateObject").onclick=()=>{
- if(selected){selected.rotation.y+=Math.PI/2;toast("Предмет повёрнут");}
- else toast("Сначала разместите предмет");
-};
-$("#orderBtn")?.addEventListener("click",()=>{
- if(money<1000){toast("Недостаточно денег для заказа");return;}
- money-=1000;stock=Math.min(99,stock+30);refresh();toast("Поставка принята: +30 товаров");
-});
-const isMobile=matchMedia("(pointer:coarse)").matches;
-const keys={};
-addEventListener("keydown",e=>{
- keys[e.code]=true;
- if(e.code==="KeyE"||e.code==="Enter")interact();
- if(e.code==="KeyR"&&selected)selected.rotation.y+=Math.PI/2;
- if(e.code==="Escape")panel(!$("#buildPanel").classList.contains("hidden"));
-});
-addEventListener("keyup",e=>keys[e.code]=false);
-let joyX=0,joyY=0;
-const joy=$("#joystick"),stick=$("#stick");
-function moveJoy(e){
- const r=joy.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
- let dx=e.clientX-cx,dy=e.clientY-cy,len=Math.hypot(dx,dy),max=39;
- if(len>max){dx=dx/len*max;dy=dy/len*max;}
- joyX=dx/max;joyY=dy/max;stick.style.transform=`translate(${dx}px,${dy}px)`;
-}
-joy.addEventListener("pointerdown",e=>{joy.setPointerCapture(e.pointerId);moveJoy(e);});
-joy.addEventListener("pointermove",e=>{if(e.buttons)moveJoy(e);});
-function stopJoy(){joyX=joyY=0;stick.style.transform="translate(0,0)";}
-joy.addEventListener("pointerup",stopJoy);joy.addEventListener("pointercancel",stopJoy);
+$("#rotateObject").onclick=()=>{if(selected){selected.rotation.y+=Math.PI/2;toast("Предмет повёрнут");}else toast("Сначала разместите мебель");};
+const order=document.createElement("button");order.className="primary";order.textContent="ЗАКАЗАТЬ ПОСТАВКУ · ₽ 1 000";order.style.marginTop="8px";$("#buildPanel").appendChild(order);
+order.onclick=()=>{if(money<1000){toast("Недостаточно денег");return;}money-=1000;stock+=45;refresh();toast("Поставка принята: +45 товаров");};
 
-let lookId=null,lastLook=null;
+// Touch-first joystick and right-side swipe camera
+const joy=$("#joystick"),stick=$("#stick");
+function updateJoy(e){
+ const r=joy.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2);
+ const len=Math.hypot(dx,dy),max=39,k=len>max?max/len:1;
+ joyX=dx*k/max;joyY=dy*k/max;stick.style.transform=`translate(${dx*k}px,${dy*k}px)`;
+}
+joy.addEventListener("pointerdown",e=>{joy.setPointerCapture(e.pointerId);updateJoy(e);});
+joy.addEventListener("pointermove",e=>{if(e.buttons)updateJoy(e);});
+function releaseJoy(){joyX=joyY=0;stick.style.transform="translate(0,0)";}
+joy.addEventListener("pointerup",releaseJoy);joy.addEventListener("pointercancel",releaseJoy);
+let look=null;
 renderer.domElement.addEventListener("pointerdown",e=>{
- if(isMobile){if(e.clientX>innerWidth*.38){lookId=e.pointerId;lastLook={x:e.clientX,y:e.clientY};renderer.domElement.setPointerCapture(e.pointerId);}}
- else if(!buildMode)renderer.domElement.requestPointerLock?.();
+ if(e.clientX>innerWidth*.34){look={id:e.pointerId,x:e.clientX,y:e.clientY};renderer.domElement.setPointerCapture(e.pointerId);}
 });
 renderer.domElement.addEventListener("pointermove",e=>{
- if(locked){yaw-=e.movementX*.0022;pitch=THREE.MathUtils.clamp(pitch-e.movementY*.0022,-1.15,1.15);}
- else if(isMobile&&e.pointerId===lookId&&lastLook){
-  yaw-=(e.clientX-lastLook.x)*.006;pitch=THREE.MathUtils.clamp(pitch-(e.clientY-lastLook.y)*.006,-1.15,1.15);
-  lastLook={x:e.clientX,y:e.clientY};
+ if(look&&look.id===e.pointerId){
+  yaw-=(e.clientX-look.x)*.0052;
+  pitch=THREE.MathUtils.clamp(pitch-(e.clientY-look.y)*.0052,-1.05,1.05);
+  look.x=e.clientX;look.y=e.clientY;
  }
 });
-renderer.domElement.addEventListener("pointerup",e=>{if(e.pointerId===lookId){lookId=null;lastLook=null;}});
-document.addEventListener("pointerlockchange",()=>locked=document.pointerLockElement===renderer.domElement);
-renderer.domElement.addEventListener("click",()=>{if(buildMode&&!isMobile)placeObject();});
+renderer.domElement.addEventListener("pointerup",e=>{if(look?.id===e.pointerId)look=null;});
+renderer.domElement.addEventListener("pointercancel",()=>look=null);
 
-const npcMaterials=[material(0x527b71),material(0x9b6b4d),material(0x526d9a),material(0x8a8b57)];
-const npcs=[];
-for(let i=0;i<5;i++){
- const g=new THREE.Group();cube(g,.42,.8,.28,0,.55,0,npcMaterials[i%4]);
- const head=new THREE.Mesh(new THREE.SphereGeometry(.19,14,12),material(0xc99573));head.position.y=1.08;g.add(head);
- g.position.set(-8+i*3,0,-8+(i%2)*2);scene.add(g);
- npcs.push({mesh:g,phase:i*1.7,speed:.25+i*.04});
+// Customer behaviour: walk to shelves, browse, then queue at a till and leave
+const destinations=[[-10,-5],[-5,-5],[0,-5],[5,-5],[10,-5],[-10,2],[10,2]];
+function chooseTarget(n){
+ const d=destinations[Math.floor(Math.random()*destinations.length)];
+ n.target.set(d[0]+(Math.random()-.5),0,d[1]+(Math.random()-.5));
+ n.mode="browse";n.timer=3+Math.random()*5;
 }
-customers=npcs.length;refresh();
-
-const socket=window.io?.();
-const peers={},avatars={};
-socket?.on("welcome",()=>toast("Подключено к серверу"));
-socket?.on("player:update",p=>{
- peers[p.id]=p;
- if(!avatars[p.id]){
-  const g=new THREE.Group();cube(g,.45,1.3,.35,0,.65,0,material(0x55a98b));scene.add(g);avatars[p.id]=g;
+shoppers.forEach(chooseTarget);
+function updateShoppers(dt,t){
+ for(const n of shoppers){
+  n.timer-=dt;
+  const dx=n.target.x-n.mesh.position.x,dz=n.target.z-n.mesh.position.z,dist=Math.hypot(dx,dz);
+  if(dist>.16){
+   const speed=n.mode==="checkout"?.8:.62;
+   n.mesh.position.x+=dx/dist*speed*dt;n.mesh.position.z+=dz/dist*speed*dt;
+   n.mesh.rotation.y=Math.atan2(dx,dz);n.walk+=dt*7;
+   n.legs[0].rotation.x=Math.sin(n.walk)*.55;n.legs[1].rotation.x=-Math.sin(n.walk)*.55;
+   n.arms[0].rotation.x=-Math.sin(n.walk)*.35;n.arms[1].rotation.x=Math.sin(n.walk)*.35;
+  }else if(n.timer<=0){
+   if(n.mode==="browse"){n.mode="checkout";n.target.set(-10+(Math.random()*1.5),0,10.8);n.timer=10;}
+   else if(n.mode==="checkout"){n.mode="leave";n.target.set(-14+Math.random()*28,0,13);n.timer=7;}
+   else {n.mesh.position.set(-13+Math.random()*26,0,8+Math.random()*3);chooseTarget(n);}
+  }
+  n.body.rotation.z=Math.sin(t*2+n.phase)*.015;
  }
- avatars[p.id].position.set(p.x,0,p.z);avatars[p.id].rotation.y=p.yaw;
-});
-socket?.on("player:left",id=>{delete peers[id];if(avatars[id]){scene.remove(avatars[id]);delete avatars[id];}});
+}
+const keys={};
+addEventListener("keydown",e=>{keys[e.code]=true;if(e.code==="KeyE"||e.code==="Enter")interact();if(e.code==="KeyR"&&selected)selected.rotation.y+=Math.PI/2;});
+addEventListener("keyup",e=>keys[e.code]=false);
 
-const clock=new THREE.Clock();let lastSend=0;
+// Simple multiplayer avatar relay
+const socket=window.io?.(),remote={};
+socket?.on("player:update",p=>{
+ if(!remote[p.id]){const g=new THREE.Group();const b=new THREE.Mesh(new THREE.CapsuleGeometry(.23,.65,4,8),mat(0x55ad88));b.position.y=1;g.add(b);scene.add(g);remote[p.id]=g;}
+ remote[p.id].position.set(p.x,0,p.z);remote[p.id].rotation.y=p.yaw;
+});
+socket?.on("player:left",id=>{if(remote[id])scene.remove(remote[id]);delete remote[id];});
+
+const clock=new THREE.Clock();let sendAt=0;
 function animate(now){
  requestAnimationFrame(animate);
- const dt=Math.min(clock.getDelta(),.04);
- const forward=(keys.KeyW?1:0)-(keys.KeyS?1:0)-joyY;
- const side=(keys.KeyD?1:0)-(keys.KeyA?1:0)+joyX;
- const speed=4.2*(keys.ShiftLeft?1.35:1);
+ const dt=Math.min(clock.getDelta(),.04),t=clock.elapsedTime;
+ const forward=-joyY+(keys.KeyW?1:0)-(keys.KeyS?1:0),side=joyX+(keys.KeyD?1:0)-(keys.KeyA?1:0);
+ const speed=4.1;
  camera.position.x+=(-Math.sin(yaw)*forward+Math.cos(yaw)*side)*speed*dt;
  camera.position.z+=(-Math.cos(yaw)*forward-Math.sin(yaw)*side)*speed*dt;
- camera.position.x=THREE.MathUtils.clamp(camera.position.x,-12.5,12.5);
- camera.position.z=THREE.MathUtils.clamp(camera.position.z,-10.5,10.5);
+ camera.position.x=THREE.MathUtils.clamp(camera.position.x,-15.5,15.5);
+ camera.position.z=THREE.MathUtils.clamp(camera.position.z,-13.1,13.1);
  camera.rotation.order="YXZ";camera.rotation.y=yaw;camera.rotation.x=pitch;
- npcs.forEach(n=>{
-  n.phase+=dt*n.speed;
-  n.mesh.position.x=THREE.MathUtils.clamp(n.mesh.position.x+Math.sin(n.phase)*dt*.6,-11,11);
-  n.mesh.position.z=THREE.MathUtils.clamp(n.mesh.position.z+Math.cos(n.phase*.7)*dt*.45,-9,9);
-  n.mesh.rotation.y=Math.atan2(Math.cos(n.phase),-Math.sin(n.phase));
- });
- if(socket&&now-lastSend>100){socket.emit("player:update",{x:camera.position.x,z:camera.position.z,yaw});lastSend=now;}
- $("#online").textContent=String(1+Object.keys(peers).length);
+ updateShoppers(dt,t);
+ if(socket&&now-sendAt>100){socket.emit("player:update",{x:camera.position.x,z:camera.position.z,yaw});sendAt=now;}
+ $("#online").textContent=String(1+Object.keys(remote).length);
  renderer.render(scene,camera);
 }
 requestAnimationFrame(animate);
 function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);}
 addEventListener("resize",resize);
-try{if(isMobile&&screen.orientation?.lock)screen.orientation.lock("landscape").catch(()=>{});}catch{}
-toast("Добро пожаловать! Откройте меню строительства или начните игру.");
+try{if(screen.orientation?.lock)screen.orientation.lock("landscape").catch(()=>{});}catch{}
+refresh();panel(false);toast("Добро пожаловать! Ваш супермаркет готов к работе.");
