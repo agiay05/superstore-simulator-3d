@@ -207,24 +207,34 @@ const shoppers=[];
 function shopper(x,z,i){
  const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);
  const body=new THREE.Group();g.add(body);
- const shirt=peopleMats[i%peopleMats.length];
- const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.22,.48,4,8),shirt);torso.position.y=1.08;torso.castShadow=true;body.add(torso);
- const head=new THREE.Mesh(new THREE.SphereGeometry(.19,16,12),skin);head.position.y=1.58;head.castShadow=true;body.add(head);
- const haircap=new THREE.Mesh(new THREE.SphereGeometry(.195,16,8,0,Math.PI*2,0,Math.PI/2),hair);haircap.position.y=1.62;body.add(haircap);
+ const shirt=peopleMats[i%peopleMats.length],pants=mat(i%2?0x303b48:0x45413c,.82),skinTone=[0xc58e6b,0x9e6d50,0xe0b28e,0xb87c5b][i%4],skinMat=mat(skinTone,.8),hairMat=mat([0x302721,0x514037,0x1e1b1a,0x72563b][i%4],.9);
+ const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.245,.52,6,12),shirt);torso.position.y=1.12;torso.castShadow=true;body.add(torso);
+ const neck=cylinder(body,.075,.085,.14,0,1.48,0,skinMat,12);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.205,24,18),skinMat);head.scale.set(.9,1.12,.94);head.position.y=1.69;head.castShadow=true;body.add(head);
+ const haircap=new THREE.Mesh(new THREE.SphereGeometry(.211,24,12,0,Math.PI*2,0,Math.PI*.62),hairMat);haircap.scale.set(.94,.9,.98);haircap.position.y=1.75;body.add(haircap);
+ const eyeWhite=mat(0xf4eee4,.5),iris=mat(0x392b22,.35),shoeMat=mat(0x202426,.72),sole=mat(0xaaa79c,.8);
+ for(const side of [-1,1]){
+  const eye=new THREE.Mesh(new THREE.SphereGeometry(.025,10,8),eyeWhite);eye.position.set(side*.075,1.7,-.178);body.add(eye);
+  const pupil=new THREE.Mesh(new THREE.SphereGeometry(.012,8,6),iris);pupil.position.set(side*.075,1.7,-.2);body.add(pupil);
+  const brow=box(body,.07,.018,.018,side*.075,1.75,-.18,hairMat,{cast:false});
+  const ear=new THREE.Mesh(new THREE.SphereGeometry(.045,10,8),skinMat);ear.position.set(side*.195,1.67,0);body.add(ear);
+ }
  const arms=[],legs=[];
  for(const side of [-1,1]){
-  const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.065,.42,3,7),skin);arm.position.set(side*.29,1.08,.015);arm.rotation.z=side*.16;body.add(arm);arms.push(arm);
-  const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.085,.42,3,7),mat(0x343b40));leg.position.set(side*.12,.42,0);body.add(leg);legs.push(leg);
-  const foot=new THREE.Mesh(new THREE.BoxGeometry(.16,.09,.28),shoe);foot.position.set(side*.12,.13,-.04);body.add(foot);
+  const shoulder=new THREE.Mesh(new THREE.SphereGeometry(.12,12,10),shirt);shoulder.position.set(side*.25,1.28,0);body.add(shoulder);
+  const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.072,.38,5,10),shirt);arm.position.set(side*.32,1.05,0);arm.rotation.z=side*.12;body.add(arm);arms.push(arm);
+  const hand=new THREE.Mesh(new THREE.SphereGeometry(.075,12,10),skinMat);hand.position.set(side*.34,.79,-.015);body.add(hand);
+  const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.105,.47,5,10),pants);leg.position.set(side*.12,.43,0);body.add(leg);legs.push(leg);
+  const shoeGroup=new THREE.Group();shoeGroup.position.set(side*.12,.13,-.055);body.add(shoeGroup);
+  const soleMesh=box(shoeGroup,.19,.055,.34,0,0,0,sole);
+  const shoeMesh=box(shoeGroup,.17,.12,.3,0,.07,-.01,shoeMat);
+  for(let k=0;k<3;k++)box(shoeGroup,.12,.008,.012,0,.11,.08-k*.045,mat(0xc9c9c0),{cast:false});
  }
- const basket=new THREE.Group();basket.position.set(.38,.62,-.08);g.add(basket);
- box(basket,.45,.28,.34,0,0,0,mat(0x7d8f87,.55,.3));
- for(let k=0;k<5;k++)box(basket,.025,.26,.36,-.2+k*.1,0,0,M.metal);
- const cart=new THREE.Group();cart.position.set(.48,.35,.65);g.add(cart);
- box(cart,.62,.38,.8,0,.45,0,mat(0x899894,.45,.5));
- for(let k=0;k<5;k++)box(cart,.025,.35,.82,-.3+k*.15,.45,0,M.metal);
- for(const sx of [-.24,.24])for(const sz of [-.3,.3])cylinder(cart,.075,.075,.06,sx,.12,sz,shoe,12).rotation.x=Math.PI/2;
- const state={mesh:g,body,arms,legs,cart,phase:i*1.4,target:new THREE.Vector3(x,0,z),mode:"browse",timer:2+i*.7,walk:0,products:0};
+ const basket=new THREE.Group();basket.position.set(.4,.65,-.08);g.add(basket);
+ box(basket,.4,.24,.31,0,0,0,mat(0x536d66,.5,.38));
+ for(let k=0;k<5;k++)box(basket,.018,.23,.32,-.16+k*.08,0,0,M.metal);
+ for(let k=0;k<4;k++)box(basket,.4,.018,.018,0,-.08+k*.055,-.16,M.metal);
+ const state={mesh:g,body,arms,legs,phase:i*1.4,target:new THREE.Vector3(x,0,z),mode:"browse",timer:2+i*.7,walk:0,products:0};
  shoppers.push(state);return state;
 }
 for(let i=0;i<7;i++)shopper(-13+i*4,7+(i%2)*2,i);
@@ -374,13 +384,23 @@ function applyRoomState(state){
 function makeAvatar(p){
  if(!p||p.id===myId)return;
  if(remote[p.id])return remote[p.id];
- const group=new THREE.Group();
- const shirt=mat(0x55ad88,.75),face=mat(0xc58e6b,.8);
- const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.22,.48,4,8),shirt);torso.position.y=1.08;group.add(torso);
- const head=new THREE.Mesh(new THREE.SphereGeometry(.19,14,10),face);head.position.y=1.58;group.add(head);
- const labelTex=canvasTexture((c,w,h)=>{c.fillStyle="#102522dd";c.fillRect(0,0,w,h);c.fillStyle="#e9fff2";c.font="bold 30px Arial";c.textAlign="center";c.fillText(String(p.name||"Игрок").slice(0,16),w/2,43);},256,64);
- const label=new THREE.Sprite(new THREE.SpriteMaterial({map:labelTex,transparent:true}));label.position.y=2.05;label.scale.set(1.5,.38,1);group.add(label);
- scene.add(group);remote[p.id]=group;return group;
+ const group=new THREE.Group(),body=new THREE.Group();group.add(body);
+ const shirt=mat(0x39866c,.72),pants=mat(0x273b4b,.85),face=mat(0xc58e6b,.82),hair=mat(0x30251f,.9),shoeMat=mat(0x202426,.7);
+ const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.245,.52,6,12),shirt);torso.position.y=1.12;body.add(torso);
+ const neck=cylinder(body,.075,.085,.14,0,1.48,0,face,12);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.205,24,18),face);head.scale.set(.9,1.12,.94);head.position.y=1.69;body.add(head);
+ const cap=new THREE.Mesh(new THREE.SphereGeometry(.212,24,12,0,Math.PI*2,0,Math.PI*.62),hair);cap.position.y=1.75;body.add(cap);
+ const limbs=[];
+ for(const side of [-1,1]){
+  const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.072,.4,5,10),shirt);arm.position.set(side*.31,1.05,0);body.add(arm);
+  const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.105,.48,5,10),pants);leg.position.set(side*.12,.43,0);body.add(leg);limbs.push(leg);
+  const foot=box(body,.18,.13,.32,side*.12,.13,-.05,shoeMat);
+  const eye=new THREE.Mesh(new THREE.SphereGeometry(.025,10,8),mat(0xf4eee4));eye.position.set(side*.075,1.7,-.178);body.add(eye);
+  const pupil=new THREE.Mesh(new THREE.SphereGeometry(.012,8,6),mat(0x30251f));pupil.position.set(side*.075,1.7,-.2);body.add(pupil);
+ }
+ const labelTex=canvasTexture((c,w,h)=>{c.fillStyle="#102522e8";c.fillRect(0,0,w,h);c.fillStyle="#e9fff2";c.font="bold 30px Arial";c.textAlign="center";c.fillText(String(p.name||"Игрок").slice(0,16),w/2,43);},256,64);
+ const label=new THREE.Sprite(new THREE.SpriteMaterial({map:labelTex,transparent:true,depthTest:false}));label.position.y=2.18;label.scale.set(1.5,.38,1);group.add(label);
+ group.userData.limbs=limbs;scene.add(group);remote[p.id]=group;return group;
 }
 function renderPlayers(players){
  $("#online").textContent=(players.length||1)+"/4";
