@@ -18,7 +18,7 @@ class LocalStoreRoom {
  private handlers=new Map<string,Handler[]>();
  private customers=new Map<string,Customer>();
  private cash=STARTING_CASH; private level=1; private sales=0; private revenue=0; private served=0; private lost=0; private next=1; private elapsed=0; private deliveryCursor=0;
- private inventory=PRODUCTS.map(p=>({...p}));
+ private inventory=PRODUCTS.map(p=>({...p,amount:2}));
  onMessage(type:string,handler:Handler){const list=this.handlers.get(type)??[];list.push(handler);this.handlers.set(type,list);}
  private emit(type:string,data:any){for(const handler of this.handlers.get(type)??[])handler(data);}
  private get stock(){return this.inventory.reduce((n,p)=>n+p.amount,0);}
