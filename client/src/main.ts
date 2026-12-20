@@ -12,7 +12,7 @@ root.innerHTML = `
     <div class="stats"><span>ДЕНЬ <b id="day">01</b></span><span>БАЛАНС <b id="cash">$40</b></span><span>ТОВАРЫ <b id="stock">0</b></span><span>ПОКУПАТЕЛИ <b id="customers">0</b></span></div>
   </header>
   <div class="objective"><b><i></i> МАГАЗИН ОТКРЫТ</b><small id="hint">Подойди к кассе или зоне поставки</small></div>
-  <aside class="inventory"><div class="panel-title">СКЛАД / ПОЛКИ <span>LIVE</span></div><div id="inventory-list">Ожидание данных…</div></aside>
+  <aside class="inventory"><div class="panel-title">СКЛАД / ПОЛКИ <span>LIVE</span></div><div id="inventory-list">Ожидание данных…</div><button class="upgrade-button" id="upgrade">УЛУЧШИТЬ МАГАЗИН · $60</button><small class="upgrade-level" id="upgrade-level">УРОВЕНЬ 1 · ВМЕСТИМОСТЬ 24</small></aside>
   <div class="cross">＋</div>
   <div class="bottom"><button id="action">E　ВЗАИМОДЕЙСТВИЕ</button><div class="help">WASD — движение　 SHIFT — бег　 E — действие</div></div>
   <div class="toast" id="toast"></div>
@@ -164,7 +164,7 @@ const keys = new Set<string>();
 const toast = document.querySelector<HTMLElement>('#toast')!;
 let toastTimer = 0;
 function notify(message: string) { toast.textContent = message; toast.classList.add('show'); window.clearTimeout(toastTimer); toastTimer = window.setTimeout(() => toast.classList.remove('show'), 2200); }
-function updateStore(state: { cash: number; stock: number; customers: number; waiting: number; inventory?: ProductView[] }) {
+function updateStore(state: { cash: number; stock: number; customers: number; waiting: number; inventory?: ProductView[]; level?: number; maxStock?: number; upgradeCost?: number }) {
   cash = state.cash; stock = state.stock;
   document.querySelector('#cash')!.textContent = '$' + cash.toFixed(2);
   document.querySelector('#stock')!.textContent = String(stock);
@@ -173,6 +173,11 @@ function updateStore(state: { cash: number; stock: number; customers: number; wa
     document.querySelector('#inventory-list')!.innerHTML = state.inventory.map(p => `<div class="inventory-row"><span>${p.name}</span><b>${p.amount}</b></div>`).join('');
     updateShelfProducts(state.inventory);
   }
+  const upgrade = document.querySelector<HTMLButtonElement>('#upgrade')!;
+  const cost = state.upgradeCost ?? 60;
+  upgrade.textContent = 'УЛУЧШИТЬ МАГАЗИН · $' + cost;
+  upgrade.disabled = cash < cost;
+  document.querySelector('#upgrade-level')!.textContent = 'УРОВЕНЬ ' + (state.level ?? 1) + ' · ВМЕСТИМОСТЬ ' + (state.maxStock ?? 24);
   document.querySelector('#hint')!.textContent = state.waiting > 0 ? 'Есть очередь — подойди к кассе и нажми E' : stock > 0 ? 'Покупатели выбирают товары на полках' : 'Запасы закончились — закажи поставку';
 }
 function act() {
@@ -204,6 +209,7 @@ document.querySelector('#play')!.addEventListener('click', async () => {
   if (matchMedia('(pointer:fine)').matches) renderer.domElement.requestPointerLock();
 });
 document.querySelector('#action')!.addEventListener('click', act);
+document.querySelector('#upgrade')!.addEventListener('click', () => { if (room) room.send('upgrade'); else notify('Сначала войди в магазин.'); });
 document.querySelector('#mobile-action')!.addEventListener('click', act);
 addEventListener('keydown', e => { keys.add(e.code); if (e.code === 'KeyE' && active) act(); });
 addEventListener('keyup', e => keys.delete(e.code));

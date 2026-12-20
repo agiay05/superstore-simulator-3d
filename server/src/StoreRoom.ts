@@ -13,7 +13,6 @@ type Customer = {
 
 const WHOLESALE_COST = 8;
 const SELL_PRICE = 12;
-const MAX_STOCK = 24;
 const DELIVERY_UNITS = 6;
 const PRODUCTS = [
   { id: 'vegetables-01', name: 'Картофель', price: 2 },
@@ -29,6 +28,9 @@ export class StoreRoom extends Room {
   private players = new Map<string, Player>();
   private customers = new Map<string, Customer>();
   private cash = 40;
+  private level = 1;
+  private get maxStock() { return 24 + (this.level - 1) * 12; }
+  private get upgradeCost() { return this.level * 60; }
   private inventory: Record<string, number> = Object.fromEntries(PRODUCTS.map((product) => [product.id, 0]));
   private get stock() { return Object.values(this.inventory).reduce((sum, amount) => sum + amount, 0); }
   private reserved(productId: string) {
@@ -47,6 +49,9 @@ export class StoreRoom extends Room {
       customers: this.customers.size,
       waiting: [...this.customers.values()].filter((customer) => customer.phase === 'queue').length,
       inventory: PRODUCTS.map((product) => ({ ...product, amount: this.inventory[product.id] ?? 0 })),
+      level: this.level,
+      maxStock: this.maxStock,
+      upgradeCost: this.upgradeCost,
     });
   }
 
@@ -57,6 +62,9 @@ export class StoreRoom extends Room {
       customers: this.customers.size,
       waiting: [...this.customers.values()].filter((customer) => customer.phase === 'queue').length,
       inventory: PRODUCTS.map((product) => ({ ...product, amount: this.inventory[product.id] ?? 0 })),
+      level: this.level,
+      maxStock: this.maxStock,
+      upgradeCost: this.upgradeCost,
     });
   }
 
@@ -85,7 +93,7 @@ export class StoreRoom extends Room {
         client.send('notice', { message: 'Подойди к зоне поставки.' });
         return;
       }
-      if (this.stock >= MAX_STOCK) {
+      if (this.stock >= this.maxStock) {
         client.send('notice', { message: 'Полка уже заполнена.' });
         return;
       }
@@ -93,13 +101,30 @@ export class StoreRoom extends Room {
         client.send('notice', { message: 'Не хватает денег на поставку.' });
         return;
       }
-      const units = Math.min(DELIVERY_UNITS, MAX_STOCK - this.stock);
+      const units = Math.min(DELIVERY_UNITS, this.maxStock - this.stock);
       this.cash -= WHOLESALE_COST;
       for (let index = 0; index < units; index++) {
         const product = PRODUCTS[index % PRODUCTS.length];
         this.inventory[product.id] = (this.inventory[product.id] ?? 0) + 1;
       }
       client.send('notice', { message: 'Поставка принята: ' + units + ' разных товаров на полки.' });
+      this.publishStore();
+    });
+
+    this.onMessage('upgrade', (client) => {
+      const player = this.players.get(client.sessionId);
+      if (!player) return;
+      if (Math.hypot(player.x, player.z - 5) > 4) {
+        client.send('notice', { message: 'Подойди к кассе, чтобы улучшить магазин.' });
+        return;
+      }
+      if (this.cash < this.upgradeCost) {
+        client.send('notice', { message: 'Для улучшения нужно $' + this.upgradeCost + '.' });
+        return;
+      }
+      this.cash -= this.upgradeCost;
+      this.level += 1;
+      client.send('notice', { message: 'Магазин улучшен до уровня ' + this.level + '! Вместимость склада увеличена.' });
       this.publishStore();
     });
 
@@ -139,7 +164,7 @@ export class StoreRoom extends Room {
 
   private simulateCustomers() {
     this.elapsed += 0.25;
-    if (this.customers.size < 4 && this.elapsed >= 5) {
+    if (this.customers.size < Math.min(6, 3 + this.level) && this.elapsed >= Math.max(2.5, 5 - (this.level - 1) * 0.5)) {
       this.elapsed = 0;
       const id = 'customer-' + this.nextCustomer++;
       const customer: Customer = {
