@@ -8,7 +8,7 @@ type CustomerView = { id: string; x: number; z: number; phase?: string; productI
 const root = document.querySelector<HTMLDivElement>('#app')!;
 root.innerHTML = `
 <div class="hud">
-  <header><div class="brand"><i>◆</i> MARKETVERSE <small>CO-OP SIMULATOR</small></div>
+  <header><div class="brand"><i>◆</i> MARKETVERSE <small>SINGLE PLAYER</small></div>
     <div class="stats"><span>ДЕНЬ <b id="day">01</b></span><span>БАЛАНС <b id="cash">$40</b></span><span>ТОВАРЫ <b id="stock">0</b></span><span>ПОКУПАТЕЛИ <b id="customers">0</b></span></div>
   </header>
   <div class="objective"><b><i></i> МАГАЗИН ОТКРЫТ</b><small id="hint">Подойди к кассе или зоне поставки</small></div>
@@ -17,7 +17,7 @@ root.innerHTML = `
   <div class="bottom"><button id="action">E　ВЗАИМОДЕЙСТВИЕ</button><div class="help">WASD — движение　 SHIFT — бег　 E — действие</div></div>
   <div class="toast" id="toast"></div>
   <div class="mobile"><div class="pad"><button data-k="KeyW">▲</button><div><button data-k="KeyA">◀</button><button data-k="KeyS">▼</button><button data-k="KeyD">▶</button></div></div><button id="mobile-action">E</button></div>
-  <div class="start" id="start"><section><div class="eyebrow">BUILD • MANAGE • GROW TOGETHER</div><div class="start-brand">◆ MARKETVERSE 3D</div><h1>ТВОЙ МАГАЗИН.<br><em>ТВОЯ ИСТОРИЯ.</em></h1><p>Развивай супермаркет вместе с друзьями. Пополняй полки, обслуживай покупателей и зарабатывай.</p><label>КОМНАТА ДЛЯ ДРУЗЕЙ</label><input id="room-code" maxlength="12" placeholder="Например: MARKET01"><button id="play">ВОЙТИ В МАГАЗИН　→</button><small class="start-note">До 6 игроков в одной комнате</small></section></div>
+  <div class="start" id="start"><section><div class="eyebrow">BUILD • MANAGE • GROW TOGETHER</div><div class="start-brand">◆ MARKETVERSE 3D</div><h1>ТВОЙ МАГАЗИН.<br><em>ТВОЯ ИСТОРИЯ.</em></h1><p>Развивай собственный супермаркет. Пополняй полки, обслуживай покупателей и зарабатывай.</p><button id="play">НАЧАТЬ ИГРУ　→</button><small class="start-note">Одиночный режим · игра без подключения к серверу</small></section></div>
   <div class="portrait"><div>↻</div><b>Поверни устройство горизонтально</b><small>MARKETVERSE 3D лучше работает в альбомной ориентации</small></div>
 </div>`;
 
@@ -226,7 +226,7 @@ document.querySelector('#play')!.addEventListener('click', async () => {
   const button = document.querySelector<HTMLButtonElement>('#play')!;
   button.disabled = true; button.textContent = 'ПОДКЛЮЧЕНИЕ...';
   try {
-    room = await connectStore(code, 'Игрок');
+    room = await connectStore('LOCAL', 'Игрок');
     room.onMessage('store-update', updateStore);
     room.onMessage('notice', (data: { message: string }) => notify(data.message));
     room.onMessage('players', (list: Array<{ sessionId: string; x: number; z: number; skin: string }>) => list.forEach(applyRemotePlayer));
@@ -235,7 +235,7 @@ document.querySelector('#play')!.addEventListener('click', async () => {
     room.onMessage('customers', (list: CustomerView[]) => list.forEach(applyCustomer));
     room.onMessage('customer-state', applyCustomer);
     room.onMessage('customer-left', (data: { id: string }) => { const shopper = customers.get(data.id); if (shopper) { scene.remove(shopper); customers.delete(data.id); } });
-    room.send('sync'); notify('Комната ' + code + ' подключена');
+    room.send('sync'); notify('Одиночная игра запущена');
   } catch {
     notify('Сервер пока недоступен.'); button.disabled = false; button.textContent = 'ПОПРОБОВАТЬ СНОВА →'; return;
   }
