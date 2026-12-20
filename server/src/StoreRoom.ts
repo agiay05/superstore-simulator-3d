@@ -27,6 +27,16 @@ export class StoreRoom extends Room {
 
   onCreate(options: { code?: string }) {
     this.setMetadata({ code: (options.code ?? this.roomId).trim().toUpperCase() });
+    this.onMessage('sync', (client) => {
+      client.send('customers', [...this.customers.values()]);
+      client.send('store-update', {
+        cash: this.cash,
+        stock: this.stock,
+        customers: this.customers.size,
+        waiting: [...this.customers.values()].filter((customer) => customer.phase === 'queue').length,
+      });
+    });
+
     this.onMessage('move', (client, position: { x?: number; z?: number }) => {
       const player = this.players.get(client.sessionId);
       if (!player) return;
