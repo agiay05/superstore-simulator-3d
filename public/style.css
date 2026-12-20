@@ -24,3 +24,39 @@
  .right-controls button{height:54px;min-width:54px}.right-controls #actionBtn{width:116px}
 }
 @media (pointer:coarse) and (orientation:portrait){#rotate{display:flex}#hud,#game{visibility:hidden}}
+
+/* Premium mobile game HUD */
+:root{color-scheme:dark}
+button{font-family:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#hud{user-select:none;-webkit-user-select:none}
+header{background:linear-gradient(180deg,rgba(13,25,27,.97),rgba(17,34,35,.9));box-shadow:0 3px 18px #0003}
+.brand-mark{box-shadow:0 5px 16px #75cba044}
+.stats span{white-space:nowrap}
+aside{background:linear-gradient(145deg,rgba(18,34,35,.97),rgba(12,24,27,.95));border:1px solid #c1e6d32a;box-shadow:0 16px 55px #0007}
+.build-grid button{transition:transform .12s,border-color .12s,background .12s}
+.build-grid button:active{transform:scale(.97)}
+.primary{box-shadow:0 5px 18px #6cc99c25}
+#toast{max-width:min(80vw,520px);overflow:hidden;text-overflow:ellipsis;z-index:6;box-shadow:0 8px 30px #0005}
+#crosshair{font-weight:300;color:#fff;text-shadow:0 1px 5px #000}
+#joystick{backdrop-filter:blur(4px);box-shadow:0 8px 25px #0003}
+#stick{box-shadow:0 2px 9px #0005}
+.right-controls button{backdrop-filter:blur(8px);box-shadow:0 7px 22px #0004;touch-action:manipulation}
+.right-controls #actionBtn{font-size:clamp(9px,1.3vw,12px);letter-spacing:.5px}
+@media (pointer:coarse){
+ #desktopHint{display:none!important}
+ #mobileControls{display:block!important}
+ #joystick{width:clamp(82px,13vw,112px);height:clamp(82px,13vw,112px)}
+ #stick{left:calc(50% - 20px);top:calc(50% - 20px)}
+ aside{width:min(235px,34vw);max-height:calc(100dvh - 72px);overflow-y:auto}
+ .build-grid button{min-height:clamp(53px,10vh,72px)}
+}
+@media (pointer:coarse) and (orientation:landscape){
+ header{height:clamp(42px,8vh,56px)}
+ .stats{gap:clamp(8px,2.4vw,25px)}
+ .right-controls{bottom:max(13px,env(safe-area-inset-bottom));right:max(13px,env(safe-area-inset-right))}
+ #joystick{bottom:max(13px,env(safe-area-inset-bottom));left:max(13px,env(safe-area-inset-left))}
+}
+@media (pointer:coarse) and (orientation:portrait){
+ #rotate{display:flex!important}
+ #hud,#game{visibility:hidden!important}
+}
