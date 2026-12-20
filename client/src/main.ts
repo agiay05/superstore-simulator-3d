@@ -300,28 +300,43 @@ document.querySelector<HTMLButtonElement>('#play')!.addEventListener('click', as
 document.querySelector('#action')!.addEventListener('click', act);
 document.querySelector('#upgrade')!.addEventListener('click', () => { if (room) room.send('upgrade'); else notify('Сначала войди в магазин.'); });
 document.querySelector('#mobile-action')!.addEventListener('click', act);
-addEventListener('keydown', e => { keys.add(e.code); if (e.code === 'KeyE' && active) act(); });
-addEventListener('keyup', e => keys.delete(e.code));
+addEventListener('keydown', e => {
+  if (['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)) e.preventDefault();
+  if (!active) return;
+  keys.add(({ArrowUp:'KeyW',ArrowDown:'KeyS',ArrowLeft:'KeyA',ArrowRight:'KeyD'} as Record<string,string>)[e.code] ?? e.code);
+  if (e.code === 'KeyE') act();
+}, { passive: false });
+addEventListener('keyup', e => {
+  keys.delete(e.code);
+  const mapped = ({ArrowUp:'KeyW',ArrowDown:'KeyS',ArrowLeft:'KeyA',ArrowRight:'KeyD'} as Record<string,string>)[e.code];
+  if (mapped) keys.delete(mapped);
+});
 renderer.domElement.addEventListener('click', () => { if (active && matchMedia('(pointer:fine)').matches) renderer.domElement.requestPointerLock(); });
 addEventListener('mousemove', e => { if (document.pointerLockElement === renderer.domElement) { yaw -= e.movementX * .002; pitch = THREE.MathUtils.clamp(pitch - e.movementY * .002, -1.1, 1.1); } });
 document.querySelectorAll<HTMLButtonElement>('[data-k]').forEach(button => {
   const key = button.dataset.k!;
-  button.addEventListener('pointerdown', event => {
+  const press = (event: PointerEvent) => {
     event.preventDefault();
+    if (!active) return;
     keys.add(key);
     button.setPointerCapture(event.pointerId);
-  });
-  const release = () => keys.delete(key);
+  };
+  const release = (event: PointerEvent) => {
+    event.preventDefault();
+    keys.delete(key);
+  };
+  button.addEventListener('pointerdown', press);
   button.addEventListener('pointerup', release);
   button.addEventListener('pointercancel', release);
-  button.addEventListener('lostpointercapture', release);
+  button.addEventListener('lostpointercapture', () => keys.delete(key));
+  button.addEventListener('contextmenu', event => event.preventDefault());
 });
 addEventListener('blur', () => {
   keys.clear();
   lookTouch = null;
 });
 let lookTouch: { x: number; y: number } | null = null;
-renderer.domElement.addEventListener('touchstart', e => { const t = e.changedTouches[0]; if (t.clientX > innerWidth * .38) lookTouch = { x: t.clientX, y: t.clientY }; }, { passive: true });
+renderer.domElement.addEventListener('touchstart', e => { if (!active) return; const t = e.changedTouches[0]; if (t.clientX > innerWidth * .38 && !(e.target as HTMLElement).closest?.('.mobile')) lookTouch = { x: t.clientX, y: t.clientY }; }, { passive: true });
 renderer.domElement.addEventListener('touchmove', e => {
   if (!lookTouch) return; const t = e.changedTouches[0]; const dx = t.clientX - lookTouch.x, dy = t.clientY - lookTouch.y;
   yaw -= dx * .006; pitch = THREE.MathUtils.clamp(pitch - dy * .006, -1.1, 1.1); lookTouch = { x: t.clientX, y: t.clientY };
@@ -346,10 +361,12 @@ function loop() {
     const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
     const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
     const speed = keys.has('ShiftLeft') ? 5 : 3.2;
-    if (keys.has('KeyW')) camera.position.addScaledVector(forward, speed * dt);
-    if (keys.has('KeyS')) camera.position.addScaledVector(forward, -speed * dt);
-    if (keys.has('KeyA')) camera.position.addScaledVector(right, -speed * dt);
-    if (keys.has('KeyD')) camera.position.addScaledVector(right, speed * dt);
+    const moveForward = Number(keys.has('KeyW')) - Number(keys.has('KeyS'));
+    const moveSide = Number(keys.has('KeyD')) - Number(keys.has('KeyA'));
+    if (moveForward || moveSide) {
+      const movement = forward.multiplyScalar(moveForward).add(right.multiplyScalar(moveSide)).normalize();
+      camera.position.addScaledVector(movement, speed * dt);
+    }
     camera.position.x = THREE.MathUtils.clamp(camera.position.x, -7.8, 7.8);
     camera.position.z = THREE.MathUtils.clamp(camera.position.z, -7.8, 7.8);
     camera.rotation.order = 'YXZ'; camera.rotation.set(pitch, yaw, 0);
