@@ -62,6 +62,9 @@ export class StoreRoom extends Room {
       customers: this.customers.size,
       waiting: [...this.customers.values()].filter((customer) => customer.phase === 'queue').length,
       inventory: PRODUCTS.map((product) => ({ ...product, amount: this.inventory[product.id] ?? 0 })),
+      level: this.level,
+      maxStock: this.maxStock,
+      upgradeCost: this.upgradeCost,
     });
   }
 
