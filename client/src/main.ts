@@ -151,6 +151,12 @@ function applyCustomer(data: CustomerView) {
   if (!shopper) { const index = [...data.id].reduce((sum, char) => sum + char.charCodeAt(0), 0) % peopleMaterials.length; shopper = makePerson(peopleMaterials[index]); customers.set(data.id, shopper); }
   shopper.position.set(data.x, 0, data.z);
   shopper.rotation.y = data.phase === 'queue' ? Math.PI : Math.atan2(3.4 - data.x, -1.7 - data.z);
+  const oldItem = shopper.getObjectByName('shopping-item');
+  if (oldItem) shopper.remove(oldItem);
+  if (data.productId) {
+    const item = new THREE.Mesh(new THREE.BoxGeometry(.2, .24, .18), mat(productColors[data.productId] ?? '#d6b66f'));
+    item.name = 'shopping-item'; item.position.set(.32, .94, .08); item.castShadow = true; shopper.add(item);
+  }
 }
 let cash = STARTING_CASH, stock = 0, active = false, yaw = 0, pitch = 0;
 let room: StoreRoom | null = null;
