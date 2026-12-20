@@ -119,7 +119,16 @@ export class StoreRoom extends Room {
         return;
       }
       if (this.cash < this.upgradeCost) {
-        client.send('notice', { message: 'Для улучшения нужно 
+        client.send('notice', { message: 'Для улучшения нужно $' + this.upgradeCost + '.' });
+        return;
+      }
+      this.cash -= this.upgradeCost;
+      this.level += 1;
+      client.send('notice', { message: 'Магазин улучшен до уровня ' + this.level + '! Вместимость склада увеличена.' });
+      this.publishStore();
+    });
+
+    this.onMessage('checkout', (client) => {
       const player = this.players.get(client.sessionId);
       if (!player) return;
       if (Math.hypot(player.x, player.z - 5) > 3.8) {
