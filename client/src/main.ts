@@ -12,7 +12,7 @@ root.innerHTML = `
     <div class="stats"><span>ДЕНЬ <b id="day">01</b></span><span>БАЛАНС <b id="cash">$40</b></span><span>ТОВАРЫ <b id="stock">0</b></span><span>ПОКУПАТЕЛИ <b id="customers">0</b></span></div>
   </header>
   <div class="objective"><b><i></i> МАГАЗИН ОТКРЫТ</b><small id="hint">Подойди к кассе или зоне поставки</small></div>
-  <aside class="inventory"><div class="panel-title">СКЛАД / ПОЛКИ <span>LIVE</span></div><div id="inventory-list">Ожидание данных…</div></aside>
+  <aside class="inventory"><div class="panel-title">СКЛАД / ПОЛКИ <span>LIVE</span></div><div id="inventory-list">Ожидание данных…</div><button class="upgrade-button" id="upgrade">УЛУЧШИТЬ МАГАЗИН · $60</button><small class="upgrade-level" id="upgrade-level">УРОВЕНЬ 1 · ВМЕСТИМОСТЬ 24</small></aside>
   <div class="cross">＋</div>
   <div class="bottom"><button id="action">E　ВЗАИМОДЕЙСТВИЕ</button><div class="help">WASD — движение　 SHIFT — бег　 E — действие</div></div>
   <div class="toast" id="toast"></div>
@@ -164,7 +164,7 @@ const keys = new Set<string>();
 const toast = document.querySelector<HTMLElement>('#toast')!;
 let toastTimer = 0;
 function notify(message: string) { toast.textContent = message; toast.classList.add('show'); window.clearTimeout(toastTimer); toastTimer = window.setTimeout(() => toast.classList.remove('show'), 2200); }
-function updateStore(state: { cash: number; stock: number; customers: number; waiting: number; inventory?: ProductView[] }) {
+function updateStore(state: { cash: number; stock: number; customers: number; waiting: number; inventory?: ProductView[]; level?: number; maxStock?: number; upgradeCost?: number }) {
   cash = state.cash; stock = state.stock;
   document.querySelector('#cash')!.textContent = '$' + cash.toFixed(2);
   document.querySelector('#stock')!.textContent = String(stock);
@@ -173,6 +173,94 @@ function updateStore(state: { cash: number; stock: number; customers: number; wa
     document.querySelector('#inventory-list')!.innerHTML = state.inventory.map(p => `<div class="inventory-row"><span>${p.name}</span><b>${p.amount}</b></div>`).join('');
     updateShelfProducts(state.inventory);
   }
+  const upgrade = document.querySelector<HTMLButtonElement>('#upgrade')!;
+  const cost = state.upgradeCost ?? 60;
+  upgrade.textContent = 'УЛУЧШИТЬ МАГАЗИН · 
+  document.querySelector('#hint')!.textContent = state.waiting > 0 ? 'Есть очередь — подойди к кассе и нажми E' : stock > 0 ? 'Покупатели выбирают товары на полках' : 'Запасы закончились — закажи поставку';
+}
+function act() {
+  if (!room) { notify('Нет подключения к комнате.'); return; }
+  if (camera.position.distanceTo(delivery.position) < 3.2) room.send('restock');
+  else if (camera.position.distanceTo(till.position) < 3.5) room.send('checkout');
+  else notify('Подойди к коробке поставки или к кассе.');
+}
+document.querySelector('#play')!.addEventListener('click', async () => {
+  const field = document.querySelector<HTMLInputElement>('#room-code')!;
+  const code = field.value.trim().toUpperCase() || Math.random().toString(36).slice(2, 7).toUpperCase();
+  const button = document.querySelector<HTMLButtonElement>('#play')!;
+  button.disabled = true; button.textContent = 'ПОДКЛЮЧЕНИЕ...';
+  try {
+    room = await connectStore(code, 'Игрок');
+    room.onMessage('store-update', updateStore);
+    room.onMessage('notice', (data: { message: string }) => notify(data.message));
+    room.onMessage('players', (list: Array<{ sessionId: string; x: number; z: number; skin: string }>) => list.forEach(applyRemotePlayer));
+    room.onMessage('player-state', applyRemotePlayer);
+    room.onMessage('player-left', (data: { sessionId: string }) => { const avatar = remotePlayers.get(data.sessionId); if (avatar) { scene.remove(avatar); remotePlayers.delete(data.sessionId); } });
+    room.onMessage('customers', (list: CustomerView[]) => list.forEach(applyCustomer));
+    room.onMessage('customer-state', applyCustomer);
+    room.onMessage('customer-left', (data: { id: string }) => { const shopper = customers.get(data.id); if (shopper) { scene.remove(shopper); customers.delete(data.id); } });
+    room.send('sync'); notify('Комната ' + code + ' подключена');
+  } catch {
+    notify('Сервер пока недоступен.'); button.disabled = false; button.textContent = 'ПОПРОБОВАТЬ СНОВА →'; return;
+  }
+  active = true; document.querySelector('#start')!.classList.add('hide');
+  if (matchMedia('(pointer:fine)').matches) renderer.domElement.requestPointerLock();
+});
+document.querySelector('#action')!.addEventListener('click', act);
+document.querySelector('#upgrade')!.addEventListener('click', () => { if (room) room.send('upgrade'); else notify('Сначала войди в магазин.'); });
+document.querySelector('#mobile-action')!.addEventListener('click', act);
+addEventListener('keydown', e => { keys.add(e.code); if (e.code === 'KeyE' && active) act(); });
+addEventListener('keyup', e => keys.delete(e.code));
+renderer.domElement.addEventListener('click', () => { if (active && matchMedia('(pointer:fine)').matches) renderer.domElement.requestPointerLock(); });
+addEventListener('mousemove', e => { if (document.pointerLockElement === renderer.domElement) { yaw -= e.movementX * .002; pitch = THREE.MathUtils.clamp(pitch - e.movementY * .002, -1.1, 1.1); } });
+document.querySelectorAll<HTMLButtonElement>('[data-k]').forEach(button => {
+  button.addEventListener('touchstart', e => { e.preventDefault(); keys.add(button.dataset.k!); }, { passive: false });
+  button.addEventListener('touchend', () => keys.delete(button.dataset.k!));
+  button.addEventListener('touchcancel', () => keys.delete(button.dataset.k!));
+});
+let lookTouch: { x: number; y: number } | null = null;
+renderer.domElement.addEventListener('touchstart', e => { const t = e.changedTouches[0]; if (t.clientX > innerWidth * .38) lookTouch = { x: t.clientX, y: t.clientY }; }, { passive: true });
+renderer.domElement.addEventListener('touchmove', e => {
+  if (!lookTouch) return; const t = e.changedTouches[0]; const dx = t.clientX - lookTouch.x, dy = t.clientY - lookTouch.y;
+  yaw -= dx * .006; pitch = THREE.MathUtils.clamp(pitch - dy * .006, -1.1, 1.1); lookTouch = { x: t.clientX, y: t.clientY };
+}, { passive: true });
+renderer.domElement.addEventListener('touchend', () => lookTouch = null);
+let lastNetworkUpdate = 0, lastSentX = camera.position.x, lastSentZ = camera.position.z;
+const clock = new THREE.Clock();
+function loop() {
+  requestAnimationFrame(loop); const dt = Math.min(clock.getDelta(), .04);
+  for (const actor of [...remotePlayers.values(), ...customers.values()]) {
+    const target = actor.userData.targetPosition as THREE.Vector3 | undefined;
+    if (target) {
+      const moving = actor.position.distanceTo(target) > .035;
+      actor.position.lerp(target, Math.min(1, dt * 12));
+      const legs = actor.userData.legs as THREE.Mesh[] | undefined;
+      if (legs) legs.forEach((leg, index) => { leg.rotation.x = moving ? Math.sin(clock.elapsedTime * 9 + index * Math.PI) * .48 : 0; });
+    }
+  }
+  if (active) {
+    const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+    const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+    const speed = keys.has('ShiftLeft') ? 5 : 3.2;
+    if (keys.has('KeyW')) camera.position.addScaledVector(forward, speed * dt);
+    if (keys.has('KeyS')) camera.position.addScaledVector(forward, -speed * dt);
+    if (keys.has('KeyA')) camera.position.addScaledVector(right, -speed * dt);
+    if (keys.has('KeyD')) camera.position.addScaledVector(right, speed * dt);
+    camera.position.x = THREE.MathUtils.clamp(camera.position.x, -7.8, 7.8);
+    camera.position.z = THREE.MathUtils.clamp(camera.position.z, -7.8, 7.8);
+    camera.rotation.order = 'YXZ'; camera.rotation.set(pitch, yaw, 0);
+    const now = performance.now();
+    if (room && now - lastNetworkUpdate > 65 && (Math.abs(camera.position.x - lastSentX) > .08 || Math.abs(camera.position.z - lastSentZ) > .08)) {
+      lastNetworkUpdate = now; lastSentX = camera.position.x; lastSentZ = camera.position.z; room.send('move', { x: camera.position.x, z: camera.position.z });
+    }
+  }
+  renderer.render(scene, camera);
+}
+loop();
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+ + cost;
+  upgrade.disabled = cash < cost;
+  document.querySelector('#upgrade-level')!.textContent = 'УРОВЕНЬ ' + (state.level ?? 1) + ' · ВМЕСТИМОСТЬ ' + (state.maxStock ?? 24);
   document.querySelector('#hint')!.textContent = state.waiting > 0 ? 'Есть очередь — подойди к кассе и нажми E' : stock > 0 ? 'Покупатели выбирают товары на полках' : 'Запасы закончились — закажи поставку';
 }
 function act() {
