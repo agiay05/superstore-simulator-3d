@@ -32,7 +32,7 @@ const http = createServer(async (req, res) => {
 
   try {
     const pathname = decodeURIComponent(new URL(req.url ?? '/', 'http://localhost').pathname);
-    const relativePath = pathname === '/' ? 'index.html' : pathname.replace(/^\\/+/, '');
+    const relativePath = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
     let filePath = resolve(clientRoot, relativePath);
 
     if (filePath !== clientRoot && !filePath.startsWith(clientRoot + sep)) {
