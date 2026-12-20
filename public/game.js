@@ -2,63 +2,98 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
 
 const $=s=>document.querySelector(s);
 const scene=new THREE.Scene();
-scene.background=new THREE.Color(0x9eb7b8);
-scene.fog=new THREE.Fog(0x9eb7b8,28,65);
+scene.background=new THREE.Color(0x172326);
+scene.fog=new THREE.Fog(0x172326,34,72);
 const camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.1,100);
 camera.position.set(0,1.7,9);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:"high-performance"});
-renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.35));
 renderer.setSize(innerWidth,innerHeight);
 renderer.shadowMap.enabled=true;
 renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure=1.1;
+renderer.toneMappingExposure=1.25;
 $("#game").appendChild(renderer.domElement);
 
-scene.add(new THREE.HemisphereLight(0xe9f5ff,0x59665b,2));
-const sun=new THREE.DirectionalLight(0xffedcf,2.6);
+scene.add(new THREE.HemisphereLight(0xdce9e7,0x353c39,1.15));
+const sun=new THREE.DirectionalLight(0xfff0d8,2.1);
 sun.position.set(-8,14,9); sun.castShadow=true;
-sun.shadow.mapSize.set(1024,1024); sun.shadow.camera.left=-18; sun.shadow.camera.right=18;
-sun.shadow.camera.top=18; sun.shadow.camera.bottom=-18; scene.add(sun);
+sun.shadow.mapSize.set(2048,2048); sun.shadow.camera.left=-18; sun.shadow.camera.right=18;
+sun.shadow.camera.top=18; sun.shadow.camera.bottom=-18; sun.shadow.bias=-0.00015; scene.add(sun);
 
 const material=(color,roughness=.7,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
 const mats={
- floor:material(0xb9bcb5,.88),wall:material(0xe7e5dc),wood:material(0x79563d),
- dark:material(0x293b3b),metal:material(0x9caeae,.3,.65),glass:material(0x83aeb0,.2,.2),
- green:material(0x5c9b6b),white:material(0xf1f0e9)
+ floor:material(0x777d7a,.32),wall:material(0xd8d8d1,.82),wood:material(0x76513a,.42),
+ dark:material(0x172323,.32,.25),metal:material(0x667474,.28,.78),glass:material(0x9bc4c5,.12,.35),
+ green:material(0x397d50,.65),white:material(0xf1f0e9,.35),
+ trim:material(0x293738,.3,.55),shelfEdge:material(0x9a6d4c,.38)
 };
+function packageMaterial(base,label){
+ const c=document.createElement("canvas");c.width=128;c.height=192;
+ const x=c.getContext("2d");x.fillStyle=base;x.fillRect(0,0,128,192);
+ x.fillStyle="rgba(255,255,255,.16)";x.fillRect(8,0,10,192);
+ x.fillStyle="rgba(0,0,0,.12)";x.fillRect(0,0,128,18);
+ x.fillStyle="#fff";x.font="bold 17px Arial";x.textAlign="center";x.fillText(label,64,105);
+ x.fillStyle="rgba(255,255,255,.75)";x.fillRect(28,124,72,4);
+ x.fillStyle="rgba(0,0,0,.2)";x.fillRect(0,174,128,18);
+ const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;
+ return new THREE.MeshStandardMaterial({map:t,roughness:.48,metalness:.02});
+}
+const productLooks=[
+ packageMaterial("#c84c36","FRESH"),packageMaterial("#d29a32","FOOD"),
+ packageMaterial("#278c83","DAIRY"),packageMaterial("#4d78a9","JUICE"),
+ packageMaterial("#6d984c","GREEN"),packageMaterial("#a64c63","SNACK")
+];
 function cube(parent,w,h,d,x,y,z,mat){
  const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
  mesh.position.set(x,y,z); mesh.castShadow=true; mesh.receiveShadow=true; parent.add(mesh); return mesh;
 }
 const floor=cube(scene,28,.2,24,0,-.1,0,mats.floor);
+cube(scene,28,.22,24,0,4.05,0,material(0xe1e3df,.72));
 cube(scene,28,4,.25,0,1.9,-12,mats.wall);
 cube(scene,.25,4,24,-14,1.9,0,mats.wall);
 cube(scene,.25,4,24,14,1.9,0,mats.wall);
 cube(scene,28,.18,.12,0,.08,-11.82,material(0x9ba99e));
 for(let x=-10;x<=10;x+=5) cube(scene,.04,3.3,.04,x,2,-11.82,material(0xc8d1ca));
-for(let x=-9;x<=9;x+=6){
- cube(scene,2.5,.07,.5,x,3.72,0,material(0xfff0cf,.35));
- const lamp=new THREE.PointLight(0xffedce,22,10); lamp.position.set(x,3.3,0); scene.add(lamp);
+for(let x=-10;x<=10;x+=5){
+ cube(scene,2.6,.055,.72,x,3.89,0,material(0x263536,.3,.3));
+ cube(scene,2.38,.025,.5,x,3.84,0,material(0xfff2d8,.22));
+ const lamp=new THREE.PointLight(0xffedce,32,12); lamp.position.set(x,3.55,0); scene.add(lamp);
 }
 for(let x=-4;x<=4;x+=2) cube(scene,1.85,2.8,.06,x,1.4,11.82,mats.glass);
 
 const objects=[];
 function addProduct(parent,x,y,z,color){
- const g=new THREE.Group(); g.position.set(x,y,z); parent.add(g);
- cube(g,.24,.31,.2,0,0,0,material(color,.52));
- cube(g,.19,.045,.205,0,.16,0,material(0xf0dfb8));
+ const g=new THREE.Group();g.position.set(x,y,z);parent.add(g);
+ const type=(Math.floor((x+4)*13)+Math.floor(y*7)+Math.floor(z*9))%3;
+ const mat=productLooks[Math.abs(color)%productLooks.length];
+ if(type===0){
+  const body=new THREE.Mesh(new THREE.CylinderGeometry(.105,.105,.32,20),mat);
+  body.position.y=.17;body.castShadow=true;g.add(body);
+  const lid=new THREE.Mesh(new THREE.CylinderGeometry(.108,.108,.025,20),mats.metal);lid.position.y=.34;g.add(lid);
+ }else{
+  const body=new THREE.Mesh(new THREE.BoxGeometry(.23,.34,.19),mat);
+  body.position.y=.18;body.castShadow=true;body.receiveShadow=true;g.add(body);
+  const cap=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.035,12),material(0xe9e5d7,.25));
+  cap.position.set(.04,.37,0);g.add(cap);
+ }
  return g;
 }
 function makeShelf(x,z){
- const g=new THREE.Group(); g.position.set(x,0,z);
- cube(g,2.3,.13,.9,0,.12,0,mats.dark);
- for(let level=0;level<4;level++){
-  const y=.42+level*.48; cube(g,2.25,.075,.82,0,y,0,mats.wood);
-  for(let i=0;i<5;i++) addProduct(g,-.86+i*.43,y+.22,-.08,[0xd66c50,0xd8a33f,0x4c9a91,0x7394bd,0x83a85b][(i+level)%5]);
+ const g=new THREE.Group();g.position.set(x,0,z);
+ cube(g,2.35,.16,.92,0,.13,0,mats.dark);
+ for(const side of [-1,1]){
+  cube(g,.055,2.05,.08,side*1.1,1.08,-.39,mats.metal);
+  for(let h=.35;h<2.1;h+=.16) cube(g,.065,.025,.1,side*1.1,h,-.39,mats.trim);
  }
- objects.push({kind:"shelf",mesh:g,cost:1200}); scene.add(g); return g;
+ for(let level=0;level<4;level++){
+  const y=.42+level*.48;
+  cube(g,2.28,.075,.82,0,y,0,mats.wood);
+  cube(g,2.3,.035,.045,0,y+.045,.42,mats.shelfEdge);
+  for(let i=0;i<5;i++) addProduct(g,-.86+i*.43,y+.22,-.08,(i+level)%5);
+ }
+ objects.push({kind:"shelf",mesh:g,cost:1200});scene.add(g);return g;
 }
 function make(kind,x,z){
  if(kind==="shelf") return makeShelf(x,z);
