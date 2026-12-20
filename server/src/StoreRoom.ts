@@ -1,6 +1,7 @@
 import { Client, Room } from '@colyseus/core';
+import { clampPlayerPosition, movementWithinLimit, customerRating, customerSatisfaction } from '@marketverse/shared';
 
-type Player = { sessionId: string; name: string; x: number; z: number; skin: string };
+type Player = { sessionId: string; name: string; x: number; z: number; skin: string; lastMoveAt: number };
 type Customer = {
   id: string;
   x: number;
@@ -15,12 +16,12 @@ const WHOLESALE_COST = 8;
 const SELL_PRICE = 12;
 const DELIVERY_UNITS = 6;
 const PRODUCTS = [
-  { id: 'vegetables-01', name: 'Картофель', price: 2 },
-  { id: 'fruits-01', name: 'Яблоки', price: 2.5 },
-  { id: 'dairy-01', name: 'Молоко', price: 3 },
-  { id: 'bakery-01', name: 'Хлеб', price: 2 },
-  { id: 'drinks-01', name: 'Вода', price: 1.5 },
-  { id: 'snacks-01', name: 'Чипсы', price: 3.5 },
+  { id: 'vegetables-01', name: 'Картофель', price: 2 }, { id: 'vegetables-02', name: 'Морковь', price: 2.2 },
+  { id: 'fruits-01', name: 'Яблоки', price: 2.5 }, { id: 'fruits-02', name: 'Бананы', price: 3.2 },
+  { id: 'dairy-01', name: 'Молоко', price: 3 }, { id: 'dairy-02', name: 'Сыр', price: 4.5 },
+  { id: 'bakery-01', name: 'Хлеб', price: 2 }, { id: 'bakery-02', name: 'Круассаны', price: 3.8 },
+  { id: 'drinks-01', name: 'Вода', price: 1.5 }, { id: 'drinks-02', name: 'Сок', price: 2.8 },
+  { id: 'snacks-01', name: 'Чипсы', price: 3.5 }, { id: 'snacks-02', name: 'Печенье', price: 2.6 },
 ] as const;
 
 export class StoreRoom extends Room {
@@ -37,10 +38,17 @@ export class StoreRoom extends Room {
     return [...this.customers.values()].filter((customer) => customer.phase === 'queue' && customer.productId === productId).length;
   }
   private availableProduct() {
-    return PRODUCTS.find((product) => (this.inventory[product.id] ?? 0) - this.reserved(product.id) > 0);
+    const offset = this.nextCustomer % PRODUCTS.length;
+    return [...PRODUCTS.slice(offset), ...PRODUCTS.slice(0, offset)].find((product) => (this.inventory[product.id] ?? 0) - this.reserved(product.id) > 0);
   }
   private nextCustomer = 1;
   private elapsed = 0;
+  private salesCount = 0;
+  private totalRevenue = 0;
+  private servedCustomers = 0;
+  private lostCustomers = 0;
+  private satisfactionPoints = 0;
+  private get rating() { return customerRating(this.servedCustomers, this.lostCustomers, this.satisfactionPoints, this.servedCustomers + this.lostCustomers); }
 
   private publishStore() {
     this.broadcast('store-update', {
@@ -52,6 +60,11 @@ export class StoreRoom extends Room {
       level: this.level,
       maxStock: this.maxStock,
       upgradeCost: this.upgradeCost,
+      sales: this.salesCount,
+      revenue: this.totalRevenue,
+      rating: this.rating,
+      served: this.servedCustomers,
+      lost: this.lostCustomers,
     });
   }
 
@@ -81,8 +94,16 @@ export class StoreRoom extends Room {
       const x = Number(position?.x);
       const z = Number(position?.z);
       if (!Number.isFinite(x) || !Number.isFinite(z)) return;
-      player.x = Math.max(-7.8, Math.min(7.8, x));
-      player.z = Math.max(-7.8, Math.min(7.8, z));
+      const now = Date.now();
+      const elapsed = Math.min(1, Math.max(0.05, (now - player.lastMoveAt) / 1000));
+      const next = clampPlayerPosition(x, z);
+      if (!movementWithinLimit(player, next, elapsed)) {
+        client.send('notice', { message: 'Слишком быстрое перемещение.' });
+        return;
+      }
+      player.x = next.x;
+      player.z = next.z;
+      player.lastMoveAt = now;
       this.broadcast('player-state', player);
     });
 
@@ -145,11 +166,17 @@ export class StoreRoom extends Room {
         return;
       }
       const sold = PRODUCTS.find((product) => product.id === customer.productId);
+      const salePrice = sold?.price ?? SELL_PRICE;
+      const satisfaction = customerSatisfaction(customer.wait);
       this.inventory[customer.productId] -= 1;
-      this.cash += sold?.price ?? SELL_PRICE;
+      this.cash += salePrice;
+      this.salesCount += 1;
+      this.totalRevenue = Math.round((this.totalRevenue + salePrice) * 100) / 100;
+      this.servedCustomers += 1;
+      this.satisfactionPoints += satisfaction;
       this.customers.delete(customer.id);
       this.broadcast('customer-left', { id: customer.id });
-      client.send('notice', { message: 'Продано: ' + (sold?.name ?? 'товар') + ' (+' + (sold?.price ?? SELL_PRICE) + '$).' });
+      client.send('notice', { message: 'Продано: ' + (sold?.name ?? 'товар') + ' (+' + salePrice + '$). Оценка обслуживания: ' + satisfaction + '/5.' });
       this.publishStore();
     });
 
@@ -207,6 +234,8 @@ export class StoreRoom extends Room {
         if (customer.wait > 24) {
           customer.phase = 'leaving';
           customer.target = 'exit';
+          this.lostCustomers += 1;
+          this.satisfactionPoints += 1;
         }
       } else {
         customer.x += (8.5 - customer.x) * 0.08;
@@ -227,6 +256,7 @@ export class StoreRoom extends Room {
       x: 0,
       z: 7,
       skin: options.skin ?? 'moss',
+      lastMoveAt: Date.now(),
     };
     this.players.set(client.sessionId, player);
     client.send('players', [...this.players.values()]);
