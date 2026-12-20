@@ -81,3 +81,10 @@ aside{background:linear-gradient(145deg,rgba(18,34,35,.97),rgba(12,24,27,.95));b
 .room-player{padding:5px 8px;border:1px solid #ffffff22;border-radius:8px;background:#102026d9;color:#d9eee3;font-size:9px}
 @media(orientation:portrait) and (max-width:900px){.lobby{padding:12px}.lobby-card{padding:20px;max-width:390px}}
 @media(max-height:430px) and (orientation:landscape){.lobby-card{width:min(570px,92vw);padding:12px 20px}.lobby-logo{width:35px;height:35px;margin-bottom:5px;font-size:22px}.lobby-card h1{font-size:22px;margin:4px}.lobby-card p{margin-bottom:8px}.lobby-card input{height:36px}.lobby-main,.join-row button{height:37px}.lobby-divider{margin:8px}.lobby-card>small{margin-top:7px}}
+
+#taskCard{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);min-width:240px;max-width:44vw;padding:9px 14px;border:1px solid #d5f3e52b;border-radius:12px;background:linear-gradient(120deg,#102321eF,#14272beF);box-shadow:0 10px 28px #0005;display:flex;flex-direction:column;gap:3px;pointer-events:none}
+#taskCard small{font-size:8px;letter-spacing:1.8px;color:#a6e5c4;font-weight:800}
+#taskCard b{font-size:11px;color:#f3fff8}
+#taskCard span{font-size:9px;color:#a7beb4}
+@media(pointer:coarse) and (orientation:landscape){#taskCard{bottom:12px;left:50%;min-width:205px;padding:6px 10px}#taskCard b{font-size:9px}#taskCard span{font-size:8px}.stats{gap:8px}.stats span{font-size:6px}.stats b{font-size:10px}}
+@media(max-width:680px){#taskCard{max-width:36vw;min-width:150px;left:50%;bottom:8px}}
