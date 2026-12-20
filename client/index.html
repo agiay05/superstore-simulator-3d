@@ -40,6 +40,24 @@ header{height:76px;display:flex;align-items:center;justify-content:space-between
 .mobile{z-index:8}
 @media(max-width:850px){.inventory{width:205px}}
 @media(max-width:650px){.inventory{width:158px}.inventory-row{font-size:8px;padding:6px 1px}.store-stats{gap:4px}.store-stats b{font-size:11px}.upgrade-button{font-size:8px;padding:9px 4px}.start button{min-height:52px;padding:14px 18px}}
+
+/* Reliable controls and clean landscape HUD */
+.mobile{display:none}
+@media (pointer:coarse) and (orientation:landscape){
+  .mobile{display:flex;position:absolute;left:18px;right:18px;bottom:16px;align-items:end;justify-content:space-between;pointer-events:none;z-index:15}
+  .pad{pointer-events:auto;display:flex;flex-direction:column;align-items:center;gap:3px;touch-action:none}
+  .pad>button,.pad>div button{width:48px;height:44px;padding:0;margin:2px;font-size:19px;touch-action:none;user-select:none;-webkit-user-select:none}
+  .pad>div{display:flex;gap:3px}
+  #mobile-action{pointer-events:auto;width:58px;height:58px;padding:0;border-radius:50%;font-size:18px;touch-action:manipulation}
+  .bottom{bottom:12px;left:50%;right:auto;transform:translateX(-50%)}
+  .bottom #action{display:none}.help{display:none}
+  .objective{top:82px;left:16px;max-width:210px}
+  .inventory{top:82px;right:16px;width:190px}
+}
+@media (pointer:coarse) and (orientation:portrait){
+  .portrait{display:flex;z-index:30}
+}
+@media (pointer:fine){.mobile{display:none!important}}
 </style>
 </head>
 <body><div id="app"></div><script type="module" src="/src/main.ts"></script></body>
