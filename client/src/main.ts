@@ -16,7 +16,17 @@ root.innerHTML = `
   <div class="cross">＋</div>
   <div class="bottom"><button id="action">E　ВЗАИМОДЕЙСТВИЕ</button><div class="help">WASD — движение　 SHIFT — бег　 E — действие</div></div>
   <div class="toast" id="toast"></div>
-  <div class="mobile"><div class="pad"><button data-k="KeyW">▲</button><div><button data-k="KeyA">◀</button><button data-k="KeyS">▼</button><button data-k="KeyD">▶</button></div></div><button id="mobile-action">E</button></div>
+  <div class="mobile-controls" id="mobile-controls">
+    <div class="move-stick" id="move-stick" aria-label="Джойстик движения">
+      <div class="stick-ring"><div class="stick-knob" id="stick-knob"></div></div>
+      <span>ДВИЖЕНИЕ</span>
+    </div>
+    <div class="mobile-right">
+      <div class="look-hint">ПОВОРОТ КАМЕРЫ — СВАЙП</div>
+      <button class="mobile-run" id="mobile-run" aria-label="Бег">БЕГ</button>
+      <button class="mobile-action" id="mobile-action" aria-label="Действие">E</button>
+    </div>
+  </div>
   <div class="start" id="start"><section><div class="eyebrow">BUILD • MANAGE • GROW TOGETHER</div><div class="start-brand">◆ MARKETVERSE 3D</div><h1>ТВОЙ МАГАЗИН.<br><em>ТВОЯ ИСТОРИЯ.</em></h1><p>Развивай собственный супермаркет. Пополняй полки, обслуживай покупателей и зарабатывай.</p><button id="play">НАЧАТЬ ИГРУ　→</button><small class="start-note">Одиночный режим · игра без подключения к серверу</small></section></div>
   <div class="portrait"><div>↻</div><b>Поверни устройство горизонтально</b><small>MARKETVERSE 3D лучше работает в альбомной ориентации</small></div>
 </div>`;
@@ -313,35 +323,82 @@ addEventListener('keyup', e => {
 });
 renderer.domElement.addEventListener('click', () => { if (active && matchMedia('(pointer:fine)').matches) renderer.domElement.requestPointerLock(); });
 addEventListener('mousemove', e => { if (document.pointerLockElement === renderer.domElement) { yaw -= e.movementX * .002; pitch = THREE.MathUtils.clamp(pitch - e.movementY * .002, -1.1, 1.1); } });
-document.querySelectorAll<HTMLButtonElement>('[data-k]').forEach(button => {
-  const key = button.dataset.k!;
-  const press = (event: PointerEvent) => {
-    event.preventDefault();
-    if (!active) return;
-    keys.add(key);
-    button.setPointerCapture(event.pointerId);
-  };
-  const release = (event: PointerEvent) => {
-    event.preventDefault();
-    keys.delete(key);
-  };
-  button.addEventListener('pointerdown', press);
-  button.addEventListener('pointerup', release);
-  button.addEventListener('pointercancel', release);
-  button.addEventListener('lostpointercapture', () => keys.delete(key));
-  button.addEventListener('contextmenu', event => event.preventDefault());
+const stick = document.querySelector<HTMLElement>('#move-stick')!;
+const knob = document.querySelector<HTMLElement>('#stick-knob')!;
+const stickKeys = new Set<string>();
+let stickPointer: number | null = null;
+function clearStick() {
+  stickPointer = null;
+  stickKeys.clear();
+  knob.style.transform = 'translate(0px, 0px)';
+}
+stick.addEventListener('pointerdown', event => {
+  if (!active || stickPointer !== null) return;
+  event.preventDefault();
+  stickPointer = event.pointerId;
+  stick.setPointerCapture(event.pointerId);
+  updateStick(event);
 });
+function updateStick(event: PointerEvent) {
+  if (stickPointer !== event.pointerId) return;
+  const rect = stick.getBoundingClientRect();
+  const cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2;
+  const dx = event.clientX - cx, dy = event.clientY - cy;
+  const max = rect.width * .31;
+  const length = Math.hypot(dx, dy);
+  const scale = length > max ? max / length : 1;
+  const x = dx * scale, y = dy * scale;
+  knob.style.transform = `translate(${x}px, ${y}px)`;
+  stickKeys.clear();
+  const nx = x / max, ny = y / max;
+  if (ny < -.22) stickKeys.add('KeyW');
+  if (ny > .22) stickKeys.add('KeyS');
+  if (nx < -.22) stickKeys.add('KeyA');
+  if (nx > .22) stickKeys.add('KeyD');
+}
+stick.addEventListener('pointermove', updateStick);
+const releaseStick = (event: PointerEvent) => { if (stickPointer === event.pointerId) clearStick(); };
+stick.addEventListener('pointerup', releaseStick);
+stick.addEventListener('pointercancel', releaseStick);
+stick.addEventListener('lostpointercapture', clearStick);
+const runButton = document.querySelector<HTMLButtonElement>('#mobile-run')!;
+runButton.addEventListener('pointerdown', event => { event.preventDefault(); if (active) keys.add('ShiftLeft'); });
+const stopRun = () => keys.delete('ShiftLeft');
+runButton.addEventListener('pointerup', stopRun);
+runButton.addEventListener('pointercancel', stopRun);
+runButton.addEventListener('lostpointercapture', stopRun);
+runButton.addEventListener('contextmenu', event => event.preventDefault());
 addEventListener('blur', () => {
   keys.clear();
+  clearStick();
   lookTouch = null;
 });
 let lookTouch: { x: number; y: number } | null = null;
-renderer.domElement.addEventListener('touchstart', e => { if (!active) return; const t = e.changedTouches[0]; if (t.clientX > innerWidth * .38 && !(e.target as HTMLElement).closest?.('.mobile')) lookTouch = { x: t.clientX, y: t.clientY }; }, { passive: true });
-renderer.domElement.addEventListener('touchmove', e => {
-  if (!lookTouch) return; const t = e.changedTouches[0]; const dx = t.clientX - lookTouch.x, dy = t.clientY - lookTouch.y;
-  yaw -= dx * .006; pitch = THREE.MathUtils.clamp(pitch - dy * .006, -1.1, 1.1); lookTouch = { x: t.clientX, y: t.clientY };
+let lookTouchId: number | null = null;
+renderer.domElement.addEventListener('touchstart', e => {
+  if (!active) return;
+  for (const t of Array.from(e.changedTouches)) {
+    if (t.clientX > innerWidth * .42 && lookTouchId === null) {
+      lookTouchId = t.identifier;
+      lookTouch = { x: t.clientX, y: t.clientY };
+    }
+  }
 }, { passive: true });
-renderer.domElement.addEventListener('touchend', () => lookTouch = null);
+renderer.domElement.addEventListener('touchmove', e => {
+  if (lookTouchId === null || !lookTouch) return;
+  const t = Array.from(e.changedTouches).find(touch => touch.identifier === lookTouchId);
+  if (!t) return;
+  const dx = t.clientX - lookTouch.x, dy = t.clientY - lookTouch.y;
+  yaw -= dx * .006; pitch = THREE.MathUtils.clamp(pitch - dy * .006, -1.1, 1.1);
+  lookTouch = { x: t.clientX, y: t.clientY };
+}, { passive: true });
+const endLookTouch = (e: TouchEvent) => {
+  if (lookTouchId !== null && Array.from(e.changedTouches).some(t => t.identifier === lookTouchId)) {
+    lookTouchId = null; lookTouch = null;
+  }
+};
+renderer.domElement.addEventListener('touchend', endLookTouch);
+renderer.domElement.addEventListener('touchcancel', endLookTouch);
 let lastNetworkUpdate = 0, lastSentX = camera.position.x, lastSentZ = camera.position.z;
 const clock = new THREE.Clock();
 function loop() {
