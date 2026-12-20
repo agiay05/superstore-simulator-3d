@@ -79,7 +79,12 @@ export class StoreRoom extends Room {
     });
 
     this.onMessage('restock', (client) => {
-      if (!this.players.has(client.sessionId)) return;
+      const player = this.players.get(client.sessionId);
+      if (!player) return;
+      if (Math.hypot(player.x + 5, player.z - 3.8) > 3.4) {
+        client.send('notice', { message: 'Подойди к зоне поставки.' });
+        return;
+      }
       if (this.stock >= MAX_STOCK) {
         client.send('notice', { message: 'Полка уже заполнена.' });
         return;
@@ -99,7 +104,12 @@ export class StoreRoom extends Room {
     });
 
     this.onMessage('checkout', (client) => {
-      if (!this.players.has(client.sessionId)) return;
+      const player = this.players.get(client.sessionId);
+      if (!player) return;
+      if (Math.hypot(player.x, player.z - 5) > 3.8) {
+        client.send('notice', { message: 'Подойди к кассе, чтобы обслужить покупателя.' });
+        return;
+      }
       const customer = [...this.customers.values()].find((item) => item.phase === 'queue');
       if (!customer) {
         client.send('notice', { message: 'Покупатель ещё выбирает товары.' });
@@ -190,7 +200,7 @@ export class StoreRoom extends Room {
       sessionId: client.sessionId,
       name: (options.name ?? 'Игрок').slice(0, 18),
       x: 0,
-      z: 3,
+      z: 7,
       skin: options.skin ?? 'moss',
     };
     this.players.set(client.sessionId, player);

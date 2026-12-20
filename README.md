@@ -1,31 +1,49 @@
 # MARKETVERSE 3D
 
-Original cooperative supermarket simulator for desktop and mobile browsers.
+Кооперативный 3D-симулятор супермаркета для браузера: игра от первого лица, общая онлайн-комната, покупатели с AI и управление товарными запасами.
 
-## Monorepo
-- `client`: TypeScript, Vite and Three.js first-person game.
-- `server`: Node.js and Colyseus authoritative multiplayer rooms (up to 6 players).
-- `shared`: shared economy rules and a 300-product catalogue across 20 categories.
+## Архитектура
+- **client** — TypeScript, Vite, Three.js; 3D-магазин, HUD, клавиатура и мобильное управление.
+- **server** — Node.js и Colyseus; авторитетная логика магазина, до 6 игроков в комнате.
+- **shared** — общие правила экономики и каталог из 300 товаров в 20 категориях.
 
-## Run locally
-Node.js 20+: `npm install`, then in separate terminals run `npm run dev` and `npm run dev:server`.
-Client: http://localhost:5173. Multiplayer server: port 2567.
-Run checks with `npm run typecheck`, `npm test` and `npm run build`.
+## Запуск локально
+Требуется Node.js 20 или новее.
 
-## Current gameplay
-- First-person movement, keyboard and touch controls.
-- Room-code co-op with remote player avatars and shared shop balance.
-- AI shoppers enter, walk to shelves and join the checkout queue.
-- Restock at the delivery box: $8 buys 6 units (up to 24 in stock).
-- Serve a waiting customer at the till: one unit is sold for $12.
-- HUD displays shared cash, available stock and customer count.
+```bash
+npm install
+npm run dev
+npm run dev:server
+```
 
-## Deploy to Render
-A `render.yaml` Blueprint defines `marketverse-server` and `marketverse-client`.
-In Render, create a new Blueprint Instance from this repository and apply the blueprint. If Render assigns a different server hostname, update `VITE_SERVER_URL` on the static client service to that hostname (with `wss://`) and redeploy the client.
+Клиент: http://localhost:5173. Сервер: порт 2567.
 
-## Next milestones
-Product-specific shelf inventory, customer variety and needs, staff, shop upgrades, persistence, sound, richer 3D assets and deeper co-op tasks.
+Проверки перед релизом:
 
-## Asset licenses
-Prototype visuals are procedural Three.js geometry/materials and native browser APIs. No third-party art, models, textures or music are included. Dependencies retain their upstream open-source licenses.
+```bash
+npm run typecheck
+npm test
+npm run build
+```
+
+## Реализовано
+- 3D-магазин от первого лица с освещением, стеллажами, холодильниками, кассой и зоной поставки.
+- Онлайн-комнаты по коду, до шести игроков и общая экономика.
+- WASD/мышь на компьютере, сенсорное движение и обзор на телефоне.
+- AI-покупатели: приходят в магазин, подходят к полкам, выбирают товар, становятся в очередь или уходят, если товара нет либо ожидание слишком долгое.
+- Шесть типов физических товаров на полках: картофель, яблоки, молоко, хлеб, вода и чипсы.
+- Поставка пополняет товарные запасы; покупатель резервирует конкретный товар; касса списывает именно его и начисляет цену продажи.
+- Живой HUD: баланс, остатки, число покупателей и очередь.
+
+## Перед публичным релизом
+- Пройти ручной тест двух и более игроков на разных устройствах.
+- Проверить сетевое подключение и переменные окружения на выбранном хостинге.
+- Проверить производительность на мобильных устройствах.
+- Добавить постоянное сохранение прогресса и защиту от злоупотреблений.
+- Расширить каталог и ассортимент визуальных 3D-моделей, добавить дополнительные игровые задачи и звуковое оформление.
+
+## Render
+Blueprint находится в `render.yaml` и описывает отдельный Colyseus-сервер и статический клиент. Развёртывание пока не выполняется автоматически из этой ветки. Перед запуском нужно создать Blueprint Instance в Render и проверить адрес WebSocket-сервера в `VITE_SERVER_URL`.
+
+## Лицензии ресурсов
+Текущая 3D-сцена построена из процедурной геометрии Three.js и материалов, созданных в коде. Внешние модели, текстуры и музыка не используются.
