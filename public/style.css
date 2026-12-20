@@ -88,3 +88,5 @@ aside{background:linear-gradient(145deg,rgba(18,34,35,.97),rgba(12,24,27,.95));b
 #taskCard span{font-size:9px;color:#a7beb4}
 @media(pointer:coarse) and (orientation:landscape){#taskCard{bottom:12px;left:50%;min-width:205px;padding:6px 10px}#taskCard b{font-size:9px}#taskCard span{font-size:8px}.stats{gap:8px}.stats span{font-size:6px}.stats b{font-size:10px}}
 @media(max-width:680px){#taskCard{max-width:36vw;min-width:150px;left:50%;bottom:8px}}
+
+.right-controls #sprintBtn{min-width:52px;width:58px;font-size:10px;color:#d9e8ff;border-color:#8fb4d766}.right-controls #sprintBtn.active{background:#35634f;border-color:#a4e4c4;color:#fff}
