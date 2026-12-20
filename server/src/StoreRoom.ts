@@ -1,20 +1,42 @@
 import { Client, Room } from '@colyseus/core';
 
-type Player = {
-  sessionId: string;
-  name: string;
-  x: number;
-  z: number;
-  skin: string;
-};
+type Player = { sessionId: string; name: string; x: number; z: number; skin: string };
+type Customer = { id: string; x: number; z: number; target: 'shelf' | 'till'; phase: 'shopping' | 'queue'; wait: number };
+
+const WHOLESALE_COST = 8;
+const SELL_PRICE = 12;
+const STARTING_STOCK = 0;
 
 export class StoreRoom extends Room {
   maxClients = 6;
   private players = new Map<string, Player>();
+  private customers = new Map<string, Customer>();
   private cash = 40;
+  private stock = STARTING_STOCK;
+  private nextCustomer = 1;
+  private elapsed = 0;
+
+  private publishStore() {
+    this.broadcast('store-update', {
+      cash: this.cash,
+      stock: this.stock,
+      customers: this.customers.size,
+      waiting: [...this.customers.values()].filter((customer) => customer.phase === 'queue').length,
+    });
+  }
 
   onCreate(options: { code?: string }) {
     this.setMetadata({ code: (options.code ?? this.roomId).trim().toUpperCase() });
+    this.onMessage('sync', (client) => {
+      client.send('customers', [...this.customers.values()]);
+      client.send('store-update', {
+        cash: this.cash,
+        stock: this.stock,
+        customers: this.customers.size,
+        waiting: [...this.customers.values()].filter((customer) => customer.phase === 'queue').length,
+      });
+    });
+
     this.onMessage('move', (client, position: { x?: number; z?: number }) => {
       const player = this.players.get(client.sessionId);
       if (!player) return;
@@ -26,13 +48,69 @@ export class StoreRoom extends Room {
       this.broadcast('player-state', player);
     });
 
-    this.onMessage('checkout', (client, payload: { amount?: number }) => {
+    this.onMessage('restock', (client) => {
       if (!this.players.has(client.sessionId)) return;
-      const amount = Number(payload?.amount);
-      if (!Number.isFinite(amount) || amount <= 0) return;
-      this.cash += Math.min(100, amount);
-      this.broadcast('store-update', { cash: this.cash });
+      if (this.stock >= 24) {
+        client.send('notice', { message: 'Полка уже заполнена.' });
+        return;
+      }
+      if (this.cash < WHOLESALE_COST) {
+        client.send('notice', { message: 'Не хватает денег на поставку.' });
+        return;
+      }
+      this.cash -= WHOLESALE_COST;
+      this.stock += 6;
+      client.send('notice', { message: 'Поставка принята: +6 товаров.' });
+      this.publishStore();
     });
+
+    this.onMessage('checkout', (client) => {
+      if (!this.players.has(client.sessionId)) return;
+      const customer = [...this.customers.values()].find((item) => item.phase === 'queue');
+      if (!customer) {
+        client.send('notice', { message: 'Покупатель ещё выбирает товары.' });
+        return;
+      }
+      if (this.stock <= 0) {
+        client.send('notice', { message: 'На полке закончился товар — закажи поставку.' });
+        return;
+      }
+      this.stock -= 1;
+      this.cash += SELL_PRICE;
+      this.customers.delete(customer.id);
+      this.broadcast('customer-left', { id: customer.id });
+      client.send('notice', { message: 'Покупка пробита: +$12.' });
+      this.publishStore();
+    });
+
+    this.clock.setInterval(() => this.simulateCustomers(), 250);
+  }
+
+  private simulateCustomers() {
+    this.elapsed += 0.25;
+    if (this.customers.size < 4 && this.elapsed >= 5) {
+      this.elapsed = 0;
+      const id = 'customer-' + this.nextCustomer++;
+      const customer: Customer = { id, x: 7, z: -4, target: 'shelf', phase: 'shopping', wait: 0 };
+      this.customers.set(id, customer);
+      this.broadcast('customer-state', customer);
+    }
+
+    for (const customer of this.customers.values()) {
+      if (customer.phase === 'shopping') {
+        customer.x += (3.4 - customer.x) * 0.08;
+        customer.z += (-1.7 - customer.z) * 0.08;
+        if (Math.abs(customer.x - 3.4) < 0.18 && Math.abs(customer.z + 1.7) < 0.18) {
+          customer.phase = 'queue';
+          customer.target = 'till';
+        }
+      } else {
+        customer.x += (1.3 - customer.x) * 0.08;
+        customer.z += (4.1 - customer.z) * 0.08;
+        customer.wait += 0.25;
+      }
+      this.broadcast('customer-state', customer);
+    }
   }
 
   onJoin(client: Client, options: { name?: string; skin?: string }) {
@@ -46,7 +124,13 @@ export class StoreRoom extends Room {
     this.players.set(client.sessionId, player);
     client.send('players', [...this.players.values()]);
     this.broadcast('player-state', player, { except: client });
-    client.send('store-update', { cash: this.cash });
+    client.send('customers', [...this.customers.values()]);
+    client.send('store-update', {
+      cash: this.cash,
+      stock: this.stock,
+      customers: this.customers.size,
+      waiting: [...this.customers.values()].filter((customer) => customer.phase === 'queue').length,
+    });
   }
 
   onLeave(client: Client) {
