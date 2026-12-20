@@ -11,7 +11,7 @@ renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
 renderer.setSize(innerWidth,innerHeight);
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure=1.12;
+renderer.toneMappingExposure=1.05;\nrenderer.physicallyCorrectLights=true;\nrenderer.domElement.style.touchAction="none";
 renderer.shadowMap.enabled=true;
 renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 $("#game").appendChild(renderer.domElement);
@@ -19,11 +19,11 @@ $("#game").appendChild(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0xe8f1ef,0x64645b,1.55));
 const keyLight=new THREE.DirectionalLight(0xffefd9,2.1);
 keyLight.position.set(-12,18,8);keyLight.castShadow=true;
-keyLight.shadow.mapSize.set(2048,2048);
+keyLight.shadow.mapSize.set(2048,2048);\nkeyLight.shadow.normalBias=.035;
 keyLight.shadow.camera.left=-22;keyLight.shadow.camera.right=22;
 keyLight.shadow.camera.top=22;keyLight.shadow.camera.bottom=-22;
 keyLight.shadow.bias=-.0002;scene.add(keyLight);
-const fill=new THREE.AmbientLight(0xffffff,.25);scene.add(fill);
+const fill=new THREE.AmbientLight(0xffffff,.32);scene.add(fill);\nconst warmBounce=new THREE.DirectionalLight(0xd8e8ff,.45);warmBounce.position.set(12,8,-10);scene.add(warmBounce);
 
 const mat=(color,rough=.65,metal=0)=>new THREE.MeshStandardMaterial({color,roughness:rough,metalness:metal});
 const M={
@@ -112,22 +112,26 @@ const packageMats=palette.map(([color,label])=>{
 const productTypes=["Коробка","Бутылка","Банка","Пакет"];
 function product(parent,x,y,z,index,scale=1){
  const g=new THREE.Group();g.position.set(x,y,z);g.scale.setScalar(scale);parent.add(g);
- const type=index%4,m=packageMats[index%packageMats.length];
+ const type=index%4,m=packageMats[index%packageMats.length],label=palette[index%palette.length][1];
  if(type===1){
-  const b=cylinder(g,.105,.12,.34,0,.18,0,m,20);
+  const bottle=cylinder(g,.105,.12,.34,0,.18,0,m,24);
   cylinder(g,.047,.047,.045,0,.37,0,M.yellow,16);
-  const band=new THREE.Mesh(new THREE.CylinderGeometry(.108,.108,.11,20,1,true),mat(0xffffff,.25));
-  band.position.y=.2;g.add(band);
+  cylinder(g,.11,.11,.08,0,.2,0,M.white,24);
+  box(g,.16,.012,.08,0,.2,-.105,M.white,{cast:false});
  }else if(type===2){
-  cylinder(g,.115,.115,.29,0,.15,0,m,20);
-  cylinder(g,.12,.12,.035,0,.31,0,M.metal,20);
+  cylinder(g,.115,.115,.29,0,.15,0,m,24);
+  cylinder(g,.12,.12,.035,0,.31,0,M.metal,24);
+  cylinder(g,.12,.12,.025,0,-.005,0,M.dark,24);
+  const band=new THREE.Mesh(new THREE.CylinderGeometry(.118,.118,.1,24,1,true),M.white);band.position.y=.15;g.add(band);
  }else{
-  const b=new THREE.Mesh(new THREE.BoxGeometry(.23,.34,.19),m);b.position.y=.18;b.castShadow=true;g.add(b);
-  box(g,.18,.035,.2,0,.36,0,M.white,{cast:false});
+  const w=type===0?.23:.25,h=type===0?.34:.29,d=type===0?.19:.16;
+  const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);b.position.y=h/2;b.castShadow=true;g.add(b);
+  box(g,w*.82,.025,d*1.03,0,h+.012,0,M.white,{cast:false});
+  box(g,.025,h*.72,.012,-w*.31,h/2,-d/2-.008,M.white,{cast:false});
+  box(g,w*.62,.018,.012,0,h*.48,-d/2-.01,M.yellow,{cast:false});
  }
  return g;
 }
-
 // Gondola shelves: steel frame, wood-look shelves, stocked product rows
 const objects=[];
 function shelf(x,z,rotation=0){
