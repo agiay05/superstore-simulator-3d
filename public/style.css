@@ -60,3 +60,24 @@ aside{background:linear-gradient(145deg,rgba(18,34,35,.97),rgba(12,24,27,.95));b
  #rotate{display:flex!important}
  #hud,#game{visibility:hidden!important}
 }
+
+.lobby{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:18px;background:radial-gradient(ellipse at 50% 20%,#34564c 0,#172a2b 45%,#0b151a 100%);font-family:Manrope,Arial,sans-serif}
+.lobby-card{width:min(440px,94vw);padding:clamp(20px,4vw,34px);border:1px solid #c6f0dc35;border-radius:24px;background:linear-gradient(145deg,#172b2deF,#101e22f5);box-shadow:0 24px 80px #0009;text-align:center}
+.lobby-logo{width:54px;height:54px;margin:0 auto 13px;border-radius:17px;background:#a5e5c7;color:#15372c;display:grid;place-items:center;font-size:34px;font-weight:900}
+.lobby-kicker{font-size:9px;letter-spacing:3px;color:#a6e5c4;font-weight:800}
+.lobby-card h1{font-size:clamp(26px,5vw,36px);letter-spacing:4px;margin:8px 0}
+.lobby-card p{color:#aabdb5;font-size:12px;line-height:1.6;margin:0 auto 20px;max-width:330px}
+.lobby-card label{display:block;text-align:left;color:#b9ccc3;font-size:10px;margin-bottom:6px}
+.lobby-card input{width:100%;height:46px;border-radius:11px;border:1px solid #d5f3e52c;background:#0d191d;color:white;padding:0 13px;font:inherit;outline:none}
+.lobby-card input:focus{border-color:#9fe2bd}
+.lobby-main,.join-row button{height:47px;border:0;border-radius:11px;background:#a4e4c4;color:#123629;font-weight:900;letter-spacing:.7px;font-size:11px}
+.lobby-main{width:100%;margin-top:11px}
+.lobby-divider{font-size:9px;letter-spacing:1.5px;color:#78968a;margin:19px 0 9px}
+.join-row{display:flex;gap:8px}.join-row input{min-width:0;text-align:center;letter-spacing:4px;font-weight:900;text-transform:uppercase}.join-row button{width:105px;flex-shrink:0}
+.lobby-card>small{display:block;color:#6f9182;font-size:9px;margin-top:18px}
+#lobbyError{min-height:17px;color:#ff9e8e;font-size:10px;margin-top:8px}
+.lobby.hidden{display:none}
+.room-players{position:absolute;right:12px;top:66px;display:flex;gap:5px;pointer-events:none}
+.room-player{padding:5px 8px;border:1px solid #ffffff22;border-radius:8px;background:#102026d9;color:#d9eee3;font-size:9px}
+@media(orientation:portrait) and (max-width:900px){.lobby{padding:12px}.lobby-card{padding:20px;max-width:390px}}
+@media(max-height:430px) and (orientation:landscape){.lobby-card{width:min(570px,92vw);padding:12px 20px}.lobby-logo{width:35px;height:35px;margin-bottom:5px;font-size:22px}.lobby-card h1{font-size:22px;margin:4px}.lobby-card p{margin-bottom:8px}.lobby-card input{height:36px}.lobby-main,.join-row button{height:37px}.lobby-divider{margin:8px}.lobby-card>small{margin-top:7px}}
