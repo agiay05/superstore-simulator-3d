@@ -12,7 +12,7 @@ root.innerHTML = `
     <div class="stats"><span>ДЕНЬ <b id="day">01</b></span><span>БАЛАНС <b id="cash">$40</b></span><span>ТОВАРЫ <b id="stock">0</b></span><span>ПОКУПАТЕЛИ <b id="customers">0</b></span></div>
   </header>
   <div class="objective"><b><i></i> МАГАЗИН ОТКРЫТ</b><small id="hint">Подойди к кассе или зоне поставки</small></div>
-  <aside class="inventory"><div class="panel-title">СКЛАД / ПОЛКИ <span>LIVE</span></div><div id="inventory-list">Ожидание данных…</div><button class="upgrade-button" id="upgrade">УЛУЧШИТЬ МАГАЗИН · $60</button><small class="upgrade-level" id="upgrade-level">УРОВЕНЬ 1 · ВМЕСТИМОСТЬ 24</small></aside>
+  <aside class="inventory"><div class="panel-title">СКЛАД / ПОЛКИ <span>LIVE</span></div><div class="store-stats"><span>ПРОДАЖИ<b id="sales">0</b></span><span>ВЫРУЧКА<b id="revenue">$0</b></span><span>РЕЙТИНГ<b id="rating">5.0 ★</b></span></div><small class="service-line" id="service">0 обслужено · 0 ушли</small><div id="inventory-list">Ожидание данных…</div><button class="upgrade-button" id="upgrade">УЛУЧШИТЬ МАГАЗИН · $60</button><small class="upgrade-level" id="upgrade-level">УРОВЕНЬ 1 · ВМЕСТИМОСТЬ 24</small></aside>
   <div class="cross">＋</div>
   <div class="bottom"><button id="action">E　ВЗАИМОДЕЙСТВИЕ</button><div class="help">WASD — движение　 SHIFT — бег　 E — действие</div></div>
   <div class="toast" id="toast"></div>
@@ -77,14 +77,17 @@ function label(text: string, x: number, y: number, z: number, color = '#fff5d8')
 }
 label('FRESH • ОВОЩИ', -3.2, 3.57, -1.02);
 label('MARKET • ПРОДУКТЫ', 3.2, 3.57, -1.02);
-const productColors: Record<string, string> = { 'vegetables-01': '#8d9e50', 'fruits-01': '#c84d38', 'dairy-01': '#e5e3d6', 'bakery-01': '#b9783f', 'drinks-01': '#5e9fbd', 'snacks-01': '#d5a23f' };
+const productColors: Record<string, string> = { 'vegetables-01': '#8d9e50', 'vegetables-02': '#db8a36', 'fruits-01': '#c84d38', 'fruits-02': '#e5bd45', 'dairy-01': '#e5e3d6', 'dairy-02': '#e5b34f', 'bakery-01': '#b9783f', 'bakery-02': '#c99055', 'drinks-01': '#5e9fbd', 'drinks-02': '#8eaf55', 'snacks-01': '#d5a23f', 'snacks-02': '#ad7951' };
 const productGroups = new Map<string, THREE.Group>();
 function createProduct(id: string) {
   const group = new THREE.Group(); const color = productColors[id] ?? '#b9a36c';
-  const box = new THREE.Mesh(new THREE.BoxGeometry(.27, .3, .24), mat(color, .5));
-  box.castShadow = true; group.add(box);
-  const stripe = new THREE.Mesh(new THREE.BoxGeometry(.275, .07, .245), mat('#f3e7c9'));
-  stripe.position.y = .025; group.add(stripe);
+  const geometry = id.startsWith('fruits') || id.startsWith('vegetables') ? new THREE.SphereGeometry(.17, 16, 12) : id.startsWith('drinks') || id.startsWith('dairy') ? new THREE.CylinderGeometry(.11, .13, .34, 14) : new THREE.BoxGeometry(.27, .3, .24);
+  const box = new THREE.Mesh(geometry, mat(color, .5));
+  box.position.y = .15; box.castShadow = true; group.add(box);
+  if (!id.startsWith('fruits') && !id.startsWith('vegetables')) {
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(.275, .07, .245), mat('#f3e7c9'));
+    stripe.position.y = .15; group.add(stripe);
+  }
   const cap = new THREE.Mesh(new THREE.CylinderGeometry(.055, .055, .045, 12), mat(id === 'dairy-01' ? '#4b85c5' : '#e5d7b8'));
   cap.position.y = .17; group.add(cap);
   return group;
@@ -93,12 +96,14 @@ function updateShelfProducts(inventory: ProductView[]) {
   for (const group of productGroups.values()) scene.remove(group);
   productGroups.clear();
   inventory.forEach((product, index) => {
-    const shelfX = index < 3 ? -3.2 : 3.2;
-    const shelfLevel = index % 3;
-    const amount = Math.min(product.amount, 12);
+    const rackX = index < 6 ? -3.2 : 3.2;
+    const slot = index % 6;
+    const shelfLevel = Math.floor(slot / 2);
+    const lane = slot % 2;
+    const amount = Math.min(product.amount, 6);
     for (let i = 0; i < amount; i++) {
       const group = createProduct(product.id);
-      group.position.set(shelfX - 1.28 + (i % 6) * .5, .98 + shelfLevel * .9, -1.7 + Math.floor(i / 6) * .38);
+      group.position.set(rackX - 1.22 + lane * 1.32 + (i % 3) * .36, .98 + shelfLevel * .9, -1.9 + Math.floor(i / 3) * .34);
       scene.add(group); productGroups.set(product.id + '-' + i, group);
     }
   });
@@ -164,11 +169,15 @@ const keys = new Set<string>();
 const toast = document.querySelector<HTMLElement>('#toast')!;
 let toastTimer = 0;
 function notify(message: string) { toast.textContent = message; toast.classList.add('show'); window.clearTimeout(toastTimer); toastTimer = window.setTimeout(() => toast.classList.remove('show'), 2200); }
-function updateStore(state: { cash: number; stock: number; customers: number; waiting: number; inventory?: ProductView[]; level?: number; maxStock?: number; upgradeCost?: number }) {
+function updateStore(state: { cash: number; stock: number; customers: number; waiting: number; inventory?: ProductView[]; level?: number; maxStock?: number; upgradeCost?: number; sales?: number; revenue?: number; rating?: number; served?: number; lost?: number }) {
   cash = state.cash; stock = state.stock;
   document.querySelector('#cash')!.textContent = '$' + cash.toFixed(2);
   document.querySelector('#stock')!.textContent = String(stock);
   document.querySelector('#customers')!.textContent = String(state.customers);
+  document.querySelector('#sales')!.textContent = String(state.sales ?? 0);
+  document.querySelector('#revenue')!.textContent = String.fromCharCode(36) + Number(state.revenue ?? 0).toFixed(2);
+  document.querySelector('#rating')!.textContent = Number(state.rating ?? 5).toFixed(1) + ' ★';
+  document.querySelector('#service')!.textContent = (state.served ?? 0) + ' обслужено · ' + (state.lost ?? 0) + ' ушли';
   if (state.inventory) {
     document.querySelector('#inventory-list')!.innerHTML = state.inventory.map(p => `<div class="inventory-row"><span>${p.name}</span><b>${p.amount}</b></div>`).join('');
     updateShelfProducts(state.inventory);
