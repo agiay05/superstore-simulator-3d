@@ -9,9 +9,8 @@ services:
     envVars:
       - key: NODE_VERSION
         value: 22
-  - type: web
+  - type: static
     name: marketverse-client
-    runtime: static
     buildCommand: npm install && npm run build:client
     staticPublishPath: ./client/dist
     envVars:
