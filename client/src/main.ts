@@ -144,12 +144,12 @@ function applyRemotePlayer(data: { sessionId: string; x: number; z: number; skin
   const colors: Record<string, string> = { moss: '#668f70', ocean: '#6686a1', sunset: '#bd795e', violet: '#8875ad' };
   let avatar = remotePlayers.get(data.sessionId);
   if (!avatar) { avatar = makePerson(colors[data.skin ?? 'moss'] ?? colors.moss); remotePlayers.set(data.sessionId, avatar); }
-  avatar.position.set(data.x, 0, data.z);
+  avatar.userData.targetPosition = new THREE.Vector3(data.x, 0, data.z);
 }
 function applyCustomer(data: CustomerView) {
   let shopper = customers.get(data.id);
   if (!shopper) { const index = [...data.id].reduce((sum, char) => sum + char.charCodeAt(0), 0) % peopleMaterials.length; shopper = makePerson(peopleMaterials[index]); customers.set(data.id, shopper); }
-  shopper.position.set(data.x, 0, data.z);
+  shopper.userData.targetPosition = new THREE.Vector3(data.x, 0, data.z);
   shopper.rotation.y = data.phase === 'queue' ? Math.PI : Math.atan2(3.4 - data.x, -1.7 - data.z);
   const oldItem = shopper.getObjectByName('shopping-item');
   if (oldItem) shopper.remove(oldItem);
@@ -225,6 +225,15 @@ let lastNetworkUpdate = 0, lastSentX = camera.position.x, lastSentZ = camera.pos
 const clock = new THREE.Clock();
 function loop() {
   requestAnimationFrame(loop); const dt = Math.min(clock.getDelta(), .04);
+  for (const actor of [...remotePlayers.values(), ...customers.values()]) {
+    const target = actor.userData.targetPosition as THREE.Vector3 | undefined;
+    if (target) {
+      const moving = actor.position.distanceTo(target) > .035;
+      actor.position.lerp(target, Math.min(1, dt * 12));
+      const legs = actor.userData.legs as THREE.Mesh[] | undefined;
+      if (legs) legs.forEach((leg, index) => { leg.rotation.x = moving ? Math.sin(clock.elapsedTime * 9 + index * Math.PI) * .48 : 0; });
+    }
+  }
   if (active) {
     const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
     const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
